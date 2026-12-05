@@ -76,7 +76,8 @@ Wird eine Rückfrage nicht beantwortet, erinnert die Integration daran: standard
 ## Monats- und Jahresübersicht
 Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
 
-- **Knöpfe:** *Übersicht Vormonat erstellen* und *Übersicht laufendes Jahr erstellen*.
+- **Automatisch:** Am **1. Januar** erstellt die Integration von selbst die Jahresübersicht des Vorjahres (für die Steuererklärung) und schickt den Link aufs Handy. Das passiert einmal pro Jahr und nur, wenn es im Vorjahr Reisen gab. Abschaltbar unter *Optionen → Grunddaten*.
+- **Knöpfe:** *Übersicht Vormonat erstellen*, *Übersicht laufendes Jahr erstellen* und *Übersicht Vorjahr erstellen*.
 - **Dienst:** `reisekosten.export_summary` mit `year`, `month` und `format` (`both`, `pdf`, `csv`). Ohne Jahr gilt das laufende Jahr, ohne Monat das ganze Jahr. Der Dienst liefert Anzahl, Summe und Dateinamen als Antwort.
 
 Die Dateien liegen im selben Ordner wie die Abrechnungen (`Reisekostenuebersicht_2026-11.pdf`, `Reisekostenuebersicht_2026.csv`), werden bei aktivem Upload auch in OneDrive abgelegt und als signierter Link aufs Handy geschickt. Maßgeblich ist immer die Summe der bereits erstellten Abrechnungen: Lässt sich eine ältere Reise mit den heutigen Sätzen nicht mehr identisch nachrechnen, steht nur ihre Summe ohne Aufschlüsselung in der Übersicht, mit einem Hinweis im PDF.

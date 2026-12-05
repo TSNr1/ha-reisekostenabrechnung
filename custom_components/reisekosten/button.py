@@ -13,6 +13,7 @@ BUTTONS = {
     "resend": ("async_resend", "mdi:send"),
     "export_month": ("async_export_last_month", "mdi:file-table"),
     "export_year": ("async_export_this_year", "mdi:file-table-outline"),
+    "export_last_year": ("async_export_last_year", "mdi:file-table-box-outline"),
 }
 
 

@@ -6,7 +6,7 @@ T = Path(__file__).resolve().parents[1] / "custom_components" / "reisekosten" / 
 EXPECTED = {
     "select": {"trip"}, "text": {"field_name", "field_purpose", "field_meals", "answer"},
     "number": {"field_km"}, "switch": {"field_overnight"},
-    "button": {"btn_apply", "btn_delete", "btn_discard_open", "btn_resend", "btn_export_month", "btn_export_year"},
+    "button": {"btn_apply", "btn_delete", "btn_discard_open", "btn_resend", "btn_export_month", "btn_export_year", "btn_export_last_year"},
 }
 
 

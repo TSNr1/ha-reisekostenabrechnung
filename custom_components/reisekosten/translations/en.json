@@ -44,6 +44,7 @@
           "output_dir": "Folder for the PDFs (pick one or type your own path)",
           "upload_onedrive": "Also upload to OneDrive (app folder of the HA OneDrive integration, subfolder “Reisekosten”)",
           "calendar_required": "Only ask if a calendar event matches the trip (needs calendars)",
+          "auto_year_export": "Create last year's summary automatically in January",
           "reminder_hours": "Reminder for open questions: interval in hours (0 = no reminders)",
           "reminder_count": "Number of reminders at the short interval",
           "reminder_later_hours": "Then interval in hours until answered (0 = no more reminders)",
@@ -313,6 +314,9 @@
       },
       "btn_export_year": {
         "name": "Create summary for this year"
+      },
+      "btn_export_last_year": {
+        "name": "Create summary for last year"
       }
     }
   }

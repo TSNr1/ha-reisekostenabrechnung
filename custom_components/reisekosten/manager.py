@@ -21,7 +21,7 @@ from .const import (
     CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
     STORAGE_VERSION,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
-    OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
+    OPT_AUTO_YEAR_EXPORT, OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
 )
 from .core.calendar_match import pick_event
 from .core.engine import Accounts, Meta, build_statement, fmt_money
@@ -455,6 +455,7 @@ class ReisekostenManager:
         """Stellt unbeantwortete Fragen erneut (3-mal kurz hintereinander, danach seltener)."""
         self._reminder_timer = async_call_later(self.hass, REMINDER_CHECK_SECONDS, self._remind_tick)
         now = dt_util.now()
+        await self._auto_year_export(now)
         async with self._lock:
             for pid in list(self._asked):
                 raw = self.data["pending"].get(pid)
@@ -469,6 +470,20 @@ class ReisekostenManager:
                 step = next_step(p, self.rules(p.end.year))
                 if step is not None:
                     await self._ask(p, step, reminder=True)
+
+    async def _auto_year_export(self, now: datetime) -> None:
+        """Im Januar einmalig die Jahresübersicht des Vorjahres erstellen (Steuererklärung); abschaltbar."""
+        if now.month != 1 or self.data.get("auto_export_year") == now.year:
+            return
+        if not self.cfg.get(OPT_AUTO_YEAR_EXPORT, True):
+            return
+        self.data["auto_export_year"] = now.year          # zuerst merken: bei Fehlern keine Dauerschleife
+        await self._save()
+        try:
+            if self._summary(now.year - 1, None).rows:      # ohne Reisen im Vorjahr gibt es nichts zu erstellen
+                await self.async_export(now.year - 1, None)
+        except Exception:  # noqa: BLE001 - darf die Erinnerungen nicht blockieren
+            _LOGGER.exception("Automatische Jahresübersicht fehlgeschlagen")
 
     async def _ask(self, p: Pending, step: str, error: str | None = None, reminder: bool = False) -> None:
         title, message, text_input = self._question(p, step)
@@ -758,6 +773,9 @@ class ReisekostenManager:
 
     async def async_export_this_year(self) -> None:
         await self.async_export(dt_util.now().year, None)
+
+    async def async_export_last_year(self) -> None:
+        await self.async_export(dt_util.now().year - 1, None)
 
     # ------------------------------------------------------------------ Korrigieren / Löschen
     def list_trips(self) -> list[dict[str, Any]]:

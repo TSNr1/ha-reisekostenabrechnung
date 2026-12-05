@@ -5,7 +5,8 @@ Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Ch
 ## [0.14.0]
 ### Neu
 - **Monats- und Jahresübersicht als Export.** Alle Abrechnungen eines Monats oder Jahres lassen sich als PDF (Querformat, mit Summenzeile) und als CSV für Steuerberater oder Buchhaltung ausgeben. Die CSV nutzt Semikolon, Dezimalkomma und UTF-8 mit BOM und öffnet in Excel direkt richtig. Eine Reise zählt in den Monat, in dem sie endet.
-- Auslösen per **Knopf** (*Übersicht Vormonat erstellen*, *Übersicht laufendes Jahr erstellen*) oder per Dienst `reisekosten.export_summary` (`year`, `month`, `format`). Der Link kommt als Benachrichtigung aufs Handy, die Dateien liegen neben den Abrechnungen und werden bei aktivem Upload auch nach OneDrive kopiert.
+- **Automatisch zum Jahreswechsel:** Am 1. Januar wird die Jahresübersicht des Vorjahres von selbst erstellt und aufs Handy geschickt (einmal pro Jahr, nur wenn es Reisen gab). Abschaltbar in *Optionen → Grunddaten*.
+- Auslösen per **Knopf** (*Übersicht Vormonat erstellen*, *Übersicht laufendes Jahr erstellen*, *Übersicht Vorjahr erstellen*) oder per Dienst `reisekosten.export_summary` (`year`, `month`, `format`). Der Link kommt als Benachrichtigung aufs Handy, die Dateien liegen neben den Abrechnungen und werden bei aktivem Upload auch nach OneDrive kopiert.
 - Maßgeblich ist die Summe der bereits ausgestellten Abrechnungen. Lässt sich eine ältere Reise mit den heutigen Sätzen nicht identisch nachrechnen, erscheint nur ihre Summe ohne Aufschlüsselung, mit Hinweis im PDF.
 ### Hinweise
 - Nach dem Update Home Assistant neu starten.

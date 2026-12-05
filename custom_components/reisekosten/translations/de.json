@@ -44,6 +44,7 @@
           "output_dir": "Speicherort der PDFs (Auswahl oder eigenen Pfad eintippen)",
           "upload_onedrive": "Zusätzlich in OneDrive ablegen (App-Ordner der HA-OneDrive-Integration, Unterordner „Reisekosten“)",
           "calendar_required": "Nur nachfragen, wenn ein Kalendertermin zur Reise passt (benötigt Kalender)",
+          "auto_year_export": "Im Januar automatisch die Jahresübersicht des Vorjahres erstellen",
           "reminder_hours": "Erinnerung an offene Fragen: Abstand in Stunden (0 = keine Erinnerung)",
           "reminder_count": "Anzahl Erinnerungen im kurzen Abstand",
           "reminder_later_hours": "Danach Abstand in Stunden, bis die Frage beantwortet ist (0 = keine weitere)",
@@ -313,6 +314,9 @@
       },
       "btn_export_year": {
         "name": "Übersicht laufendes Jahr erstellen"
+      },
+      "btn_export_last_year": {
+        "name": "Übersicht Vorjahr erstellen"
       }
     }
   }

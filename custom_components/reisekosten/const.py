@@ -30,6 +30,7 @@ OPT_UPLOAD_ONEDRIVE = "upload_onedrive"
 OPT_REMINDER_HOURS = "reminder_hours"             # Abstand der ersten Erinnerungen (0 = keine Erinnerung)
 OPT_REMINDER_COUNT = "reminder_count"             # so viele Erinnerungen im kurzen Abstand
 OPT_REMINDER_LATER_HOURS = "reminder_later_hours"  # danach dieser Abstand, bis die Frage beantwortet ist (0 = Schluss)
+OPT_AUTO_YEAR_EXPORT = "auto_year_export"           # Jahresübersicht des Vorjahres automatisch im Januar erstellen
 DEFAULT_REMINDER_HOURS = 3
 DEFAULT_REMINDER_COUNT = 3
 DEFAULT_REMINDER_LATER_HOURS = 24

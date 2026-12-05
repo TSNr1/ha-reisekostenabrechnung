@@ -612,5 +612,34 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await self.m.async_export_last_month()                               # Januar -> Dezember Vorjahr: leer
         self.assertIn("Dezember 2026", self.last_notify()["message"])
 
+    async def test_last_year_button_and_automatic_january_export(self):
+        await self._two_trips()                                              # Reisen im März 2026
+        mgr.dt_util.now = lambda: datetime(2027, 1, 3, 9, 0, tzinfo=BERLIN)
+        await self.m.async_export_last_year()
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Übersicht 2026")
+        before = len(self.notes())
+        mgr.dt_util.now = lambda: datetime(2026, 12, 31, 9, 0, tzinfo=BERLIN)
+        await self.m._remind_tick()                                          # Dezember: nichts automatisch
+        self.assertEqual(len(self.notes()), before)
+        mgr.dt_util.now = lambda: datetime(2027, 1, 1, 9, 0, tzinfo=BERLIN)
+        await self.m._remind_tick()                                          # 1. Januar: Vorjahr wird erstellt
+        self.assertEqual(len(self.notes()), before + 1)
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Übersicht 2026")
+        await self.m._remind_tick()                                          # nur einmal pro Jahr
+        self.assertEqual(len(self.notes()), before + 1)
+
+    async def test_automatic_january_export_can_be_disabled_and_skips_empty_years(self):
+        await self._two_trips()
+        self.m.entry = types.SimpleNamespace(data=Entry.data, options={"auto_year_export": False})
+        mgr.dt_util.now = lambda: datetime(2027, 1, 1, 9, 0, tzinfo=BERLIN)
+        before = len(self.notes())
+        await self.m._remind_tick()
+        self.assertEqual(len(self.notes()), before)
+        self.m.entry = types.SimpleNamespace(data=Entry.data, options={})
+        mgr.dt_util.now = lambda: datetime(2028, 1, 1, 9, 0, tzinfo=BERLIN)  # 2027 ohne Reisen: keine Meldung
+        await self.m._remind_tick()
+        self.assertEqual(len(self.notes()), before)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
