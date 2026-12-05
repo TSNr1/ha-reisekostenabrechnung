@@ -2,7 +2,7 @@
 
 # Reisekosten für Home Assistant
 
-> **Beta:** Die Integration ist neu und bisher nur von wenigen Personen im Alltag getestet. **Benachrichtigungen und Eingabe (Rückfragen, Antwortfeld, Buttons) sind bisher nur mit der Android-Companion-App getestet**; ob es auf dem iPhone genauso funktioniert, ist ungeprüft – Rückmeldungen dazu sind willkommen. Kalender, Arbeitsstätte, Kilometerzähler und die Tätigkeitsfrage sind noch nicht in vielen echten Reisen erprobt. Bitte Abrechnungen prüfen und Fehler gern melden. [English summary below](#english-summary)
+> **Beta:** Die Integration läuft seit Oktober im Alltag, mit Android-Handy, Kalender-Vorschlägen und auch mehrtägigen Reisen als Selbstständiger. **Noch nicht erprobt** sind das **iPhone** (Benachrichtigungen und Eingabe sind bisher nur mit der Android-Companion-App getestet; Rückmeldungen sind willkommen), die Tätigkeiten **Angestellt** und **Beides** mit Arbeitsstätte sowie der Kilometerzähler-Vorschlag. Bitte Abrechnungen prüfen und Fehler gern melden. [English summary below](#english-summary)
 
 Erstellt automatisch eine Reisekostenabrechnung (PDF) für jede Reise: Die Integration beobachtet eine `person`-Entität.
 Verlässt sie die Heimzone, ist länger als die Mindestzeit (Standard: mehr als 8 Stunden) unterwegs und kommt zurück,
@@ -11,7 +11,7 @@ fragt sie auf dem Handy nach Reiseziel, Zweck, Kilometern (und ggf. Übernachtun
 <p align="center"><img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/beispiel-abrechnung.png" width="420" alt="Beispiel einer erzeugten Abrechnung (Beispieldaten)"></p>
 
 ## Was die Integration kann – und was nicht
-**Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen, PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
+**Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, an unbeantwortete Fragen erinnern, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen, PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
 
 **Grenzen (Stand jetzt):**
 - Nur **Deutschland** (Inlandspauschalen 14 € / 28 € / 14 €, Stand 2026), keine Auslandspauschalen. Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
