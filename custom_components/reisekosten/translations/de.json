@@ -23,7 +23,7 @@
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         },
         "data_description": {
-          "check_three_month_rule": "Wertet die Orte der Kalendertermine aus und fragt nach, wenn du länger als drei Monate an derselben Adresse warst. Die Aufenthalte werden erst ab Einrichtung bzw. ab dem Update auf Version 0.17.0 aufgezeichnet; ältere Reisen fließen nicht ein. Benötigt Kalender mit Ort."
+          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen."
         }
       }
     }
@@ -65,7 +65,7 @@
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         },
         "data_description": {
-          "check_three_month_rule": "Wertet die Orte der Kalendertermine aus und fragt nach, wenn du länger als drei Monate an derselben Adresse warst. Die Aufenthalte werden erst ab Einrichtung bzw. ab dem Update auf Version 0.17.0 aufgezeichnet; ältere Reisen fließen nicht ein. Benötigt Kalender mit Ort."
+          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen."
         }
       },
       "rules": {
@@ -281,6 +281,16 @@
         "format": {
           "name": "Format",
           "description": ""
+        }
+      }
+    },
+    "import_stays": {
+      "name": "Aufenthalte aus dem Kalender einlesen",
+      "description": "Liest die Orte (Adressen) der Kalendertermine rückwirkend ein, damit laufende Dreimonatsfrist-Ketten auch für Zeiten vor der Einrichtung zählen. Termine ohne Adresse zählen nicht; das Handy wird dafür nicht genutzt. Läuft nach dem Update auf 0.17.1 einmal automatisch. Bereits erstellte Abrechnungen bleiben unverändert.",
+      "fields": {
+        "months": {
+          "name": "Monate",
+          "description": "Wie weit zurück gelesen wird (1 bis 36, Standard 12)."
         }
       }
     }

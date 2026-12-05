@@ -5,7 +5,7 @@ import tempfile
 from decimal import Decimal
 import types
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -131,6 +131,7 @@ def utc(d, h, mi=0, mo=3):
 
 class ManagerFlow(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        mgr.dt_util.now = lambda: datetime(2026, 3, 2, 19, 0, tzinfo=BERLIN)     # nicht von anderen Tests übernehmen
         self.tmp = tempfile.mkdtemp()
         self.hass = FakeHass(self.tmp)
         self.hass._states["person.max"] = State("person.max", "home", utc(1, 0), "Max")
@@ -901,6 +902,80 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await self.m.async_apply_ui()
         self.assertEqual(self.m.data["trips"][-1]["total"], "14")
         self.assertEqual(self.m.ui["frist"], "keep")
+
+    def history_events(self):
+        """Mittwoch bis Freitag, 3. Dezember 2025 bis 27. Februar 2026, im Kurszentrum (13 Wochen)."""
+        events = []
+        for week in range(13):
+            start = date(2025, 12, 3) + timedelta(weeks=week)
+            events.append({"start": start.isoformat(), "end": (start + timedelta(days=3)).isoformat(),
+                           "summary": "Kurs", "location": self.ADDRESS})
+        return events
+
+    async def test_import_reads_past_calendar_and_asks_at_first_trip_after_deadline(self):
+        self.frist_setup()
+        self.hass.calendar_response = {"calendar.work": {"events": self.history_events()}}
+        result = await self.m.async_import_stays()
+        self.assertEqual(result, {"days": 39, "chains": 1})
+        note = self.last_notify()
+        self.assertIn("seit 03.12.2025", note["message"])
+        self.assertIn("Fristende 02.03.2026", note["message"])
+        self.assertTrue(self.m.data["stays_imported"])
+        await self.week_trip(0)                                                            # 4. bis 6. März: nach Fristende
+        note = self.last_notify()
+        self.assertEqual([a["title"] for a in note["data"]["actions"]], ["Ja", "Nein"])
+        await self.answer("frist", "yes")
+        self.assertEqual(self.m.data["trips"][-1]["total"], "0")
+
+    async def test_import_ignores_own_address_and_events_without_place(self):
+        self.frist_setup()
+        events = self.history_events()
+        for ev in events:
+            ev["location"] = "Musterstraße 1, 12345 Musterstadt"
+        events.append({"start": "2026-01-05", "end": "2026-01-06", "summary": "ohne Ort"})
+        self.hass.calendar_response = {"calendar.work": {"events": events}}
+        self.assertEqual(await self.m.async_import_stays(), {"days": 0, "chains": 0})
+        self.assertIn("Keine laufende", self.last_notify()["message"])
+
+    async def test_import_needs_option_and_calendar(self):
+        with self.assertRaises(ValueError):
+            await self.m.async_import_stays()                                              # kein Kalender gewählt
+        self.frist_setup(check_three_month_rule=False)
+        with self.assertRaises(ValueError):
+            await self.m.async_import_stays()
+
+    async def test_import_failure_keeps_nothing_and_retries_on_next_start(self):
+        self.frist_setup()
+        async def boom(domain, service, data, blocking=False, return_response=False):
+            raise RuntimeError("Kalender weg")
+        self.hass.services.async_call = boom
+        await self.m._import_tick()                                                        # Fehler wird geschluckt
+        self.assertFalse(self.m.data.get("stays_imported"))
+        self.assertFalse(self.m.data.get("stays_history"))
+
+    async def test_start_schedules_the_import_once(self):
+        self.frist_setup()
+        await self.m.async_start()
+        self.assertIsNotNone(self.m._import_timer)
+        self.m.async_stop()
+        self.m.data["stays_imported"] = "2026-03-01"
+        await self.m.async_start()
+        self.assertIsNone(self.m._import_timer)
+
+    async def test_regenerate_old_statement_can_now_be_cut_from_history(self):
+        self.frist_setup(check_three_month_rule=False)                                     # Reise entstand ohne Frist-Prüfung
+        await self.week_trip(0)
+        number = self.m.data["trips"][-1]["number"]
+        self.assertEqual(self.m.data["trips"][-1]["total"], "56.00")
+        self.frist_setup()
+        march = {"start": "2026-03-04", "end": "2026-03-07", "summary": "Kurs", "location": self.ADDRESS}
+        self.hass.calendar_response = {"calendar.work": {"events": self.history_events() + [march]}}
+        await self.m.async_import_stays()
+        await self.m.async_regenerate(number, {"three_month_rule": "apply"})
+        trip = self.m.data["trips"][-1]
+        self.assertEqual(trip["total"], "0")
+        self.assertTrue(trip["proof"])
+        self.assertEqual(len(self.m.data["chain_yes"]), 1)
 
     async def test_rule_can_be_switched_off(self):
         self.frist_setup(check_three_month_rule=False)

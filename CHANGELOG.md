@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.1]
+### Neu
+- **Kalenderimport für die Dreimonatsfrist.** Bisher zählten Aufenthalte erst ab dem Update auf 0.17.0; eine schon laufende Frist begann für die Integration erst mit der ersten Reise danach. Jetzt liest die Integration nach dem Update einmal automatisch (etwa 90 Sekunden nach dem Start) die **Kalendertermine der letzten 12 Monate** ein und baut daraus die Ketten auf. Danach kommt eine Nachricht aufs Handy mit den laufenden Ketten (Adresse, Fristbeginn, Fristende, gegebenenfalls „abgelaufen“) oder dem Hinweis, dass keine Kette läuft. Schlägt das Lesen fehl, versucht die Integration es beim nächsten Start erneut.
+- **Dienst `reisekosten.import_stays`** zum manuellen Einlesen, mit dem Feld `months` (1 bis 36, Standard 12). Er ersetzt den bisher eingelesenen Verlauf und kann gefahrlos wiederholt werden, zum Beispiel nachdem du Adressen in alten Terminen ergänzt hast.
+- **Ältere Abrechnungen prüfen:** *Abrechnung neu erzeugen* mit dem Feld *Dreimonatsfrist* (Dashboard oder Dienst `reisekosten.regenerate`, `three_month_rule`) funktioniert jetzt auch für Abrechnungen aus der Zeit vor der Frist-Prüfung. Die Aufenthalte der Reise werden dafür aus dem Kalender gelesen und mit dem Import verbunden. Bereits erstellte Abrechnungen werden nie automatisch verändert.
+### Hinweise
+- **Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine.** Das Handy und der Standort-Sensor, die für Länder- und Kilometervorschläge genutzt werden, spielen dafür keine Rolle. Bei jedem Termin muss deshalb die vollständige Adresse (Straße, Hausnummer, PLZ) stehen; Termine ohne Ort zählen nicht, fehlende Adressen können eine Kette zu spät beginnen oder früher enden lassen. Der Hinweis steht in der Einrichtung, in den Optionen, im README und in der Beschreibung des Dienstes.
+- Eigene Firmenadresse und Termine ohne Ort werden beim Import ignoriert, wie bisher.
+- Intern: Die Tests setzen die Uhrzeit pro Test zurück, damit sich Tests nicht gegenseitig beeinflussen.
+
 ## [0.17.0]
 ### Neu
 - **Dreimonatsfrist für die Verpflegungspauschale.** Bei einer Tätigkeit an derselben Adresse gibt es die Pauschale nur für die ersten drei Monate (§ 9 Abs. 4a Satz 6 und 7 EStG). Die Integration wertet dafür die **Orte deiner Kalendertermine** aus (neuer Schalter *Dreimonatsfrist prüfen* in Einrichtung und *Optionen → Grunddaten*, standardmäßig **an**). Verglichen wird die Adresse aus Straße mit Hausnummer und Postleitzahl; verschiedene Kunden zählen auch bei geringer Entfernung als verschiedene Orte, die eigene Firmenadresse zählt nie.
@@ -11,7 +21,7 @@ Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Ch
 - **Begründung und Nachweis:** Gekürzte Tage erscheinen auf der Abrechnung mit 0,00 EUR und der Begründung (Dreimonatsfrist, Adresse, Fristbeginn). Dazu entsteht ein zusätzliches PDF *Nachweis Dreimonatsfrist* mit allen Aufenthaltstagen und der Wochenübersicht, neben der Abrechnung abgelegt (und in OneDrive, wenn aktiviert). In der Benachrichtigung öffnest du es über die Schaltfläche *Nachweis Dreimonatsfrist*.
 - **Nachträglich ändern:** Die Entscheidung lässt sich über das neue Feld *Dreimonatsfrist* (`select.reisekosten_dreimonatsfrist`) in der Karte *Abrechnung korrigieren* ändern (*Wie bisher / Keine Pauschale ab Fristende / Ohne Kürzung abrechnen*) und mit *Abrechnung neu erzeugen* übernehmen. Der Dienst `reisekosten.regenerate` kennt dafür das Feld `three_month_rule` (`apply` oder `skip`), `reisekosten.answer` den Schritt `frist`.
 ### Hinweise
-- **Die Aufenthalte werden erst ab diesem Update aufgezeichnet.** Ältere Reisen fließen nicht in eine Kette ein; eine bereits laufende Frist beginnt für die Integration mit der ersten Reise nach dem Update. Das steht auch als Hinweis bei der Einrichtung.
+ Ältere Reisen fließen nicht in eine Kette ein; eine bereits laufende Frist beginnt für die Integration mit der ersten Reise nach dem Update. Das steht auch als Hinweis bei der Einrichtung.
 - Ohne Kalender oder ohne Ort im Kalendertermin gibt es keine Aufenthalte und damit keine Kette.
 - Das Drei-Tage-Kriterium stammt aus dem BMF-Schreiben für Arbeitnehmer (25.11.2020); eine eigene Regel für Selbstständige habe ich nicht gefunden. Die Frist selbst gilt nach der Rechtsprechung auch für Selbstständige (BFH III R 94/10). Die Integration zählt streng und überlässt dir die Entscheidung bei der Frage. Im Zweifel bitte mit dem Steuerberater abstimmen.
 - Die Abbildung der Karte *Abrechnung korrigieren* in der README zeigt das neue Feld noch nicht; die YAML-Vorlage enthält es.

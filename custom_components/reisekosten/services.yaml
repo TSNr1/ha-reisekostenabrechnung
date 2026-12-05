@@ -124,3 +124,12 @@ export_summary:
             - both
             - pdf
             - csv
+import_stays:
+  fields:
+    months:
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 36
+          unit_of_measurement: Monate

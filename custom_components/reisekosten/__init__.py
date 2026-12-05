@@ -25,8 +25,9 @@ SERVICE_DELETE = "delete_trip"
 SERVICE_REGENERATE = "regenerate"
 SERVICE_LIST = "list_trips"
 SERVICE_EXPORT = "export_summary"
+SERVICE_IMPORT_STAYS = "import_stays"
 ALL_SERVICES = (SERVICE_ADD_TRIP, SERVICE_ANSWER, SERVICE_DISCARD, SERVICE_DELETE,
-                SERVICE_REGENERATE, SERVICE_LIST, SERVICE_EXPORT)
+                SERVICE_REGENERATE, SERVICE_LIST, SERVICE_EXPORT, SERVICE_IMPORT_STAYS)
 
 ADD_TRIP_SCHEMA = vol.Schema({
     vol.Required("start"): cv.datetime,
@@ -46,6 +47,7 @@ ANSWER_SCHEMA = vol.Schema({
     vol.Required("text"): cv.string,
 })
 
+IMPORT_STAYS_SCHEMA = vol.Schema({vol.Optional("months", default=12): vol.All(vol.Coerce(int), vol.Range(min=1, max=36))})
 DISCARD_SCHEMA = vol.Schema({vol.Required("trip_id"): cv.string})
 DELETE_SCHEMA = vol.Schema({vol.Required("number"): cv.string})
 REGENERATE_SCHEMA = vol.Schema({
@@ -118,6 +120,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         formats = ("pdf", "csv") if d["format"] == "both" else (d["format"],)
         return await manager.async_export(year, d.get("month"), formats)
 
+    async def import_stays(call: ServiceCall) -> dict:
+        return await manager.async_import_stays(call.data["months"])
+
+    hass.services.async_register(DOMAIN, SERVICE_IMPORT_STAYS, import_stays, schema=IMPORT_STAYS_SCHEMA,
+                                 supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_ADD_TRIP, add_trip, schema=ADD_TRIP_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ANSWER, answer, schema=ANSWER_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_DISCARD, discard, schema=DISCARD_SCHEMA)
