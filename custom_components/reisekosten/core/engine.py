@@ -50,6 +50,9 @@ class Trip:
     # Nur eintägig: tatsächlich abwesende Zeit, wenn mehrere Abwesenheiten desselben
     # Kalendertages zusammengerechnet werden (sonst: Ende minus Start).
     away: timedelta | None = None
+    # Übernachtungskosten laut Beleg (Gesamtbetrag brutto) und ein Hinweis, z. B. Hotel und Rechnungsnummer.
+    lodging: Decimal = ZERO
+    lodging_note: str = ""
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None or self.end.tzinfo is None:
@@ -94,6 +97,8 @@ class Accounts:
     per_diem_label: str = "Mahlzeiten-Pauschale DE"
     km: str = ""
     km_label: str = "Fahrtkosten-Pauschale DE"
+    lodging: str = ""
+    lodging_label: str = "Übernachtungskosten laut Beleg"
     contra: str = ""
     payment: str = "Bar"
 
@@ -139,6 +144,10 @@ class Statement:
     @property
     def total(self) -> Decimal:
         return sum((l.gross for l in self.lines), ZERO)
+
+    @property
+    def lodging_total(self) -> Decimal:
+        return sum((l.net for l in self.lines if l.text == "Übernachtungskosten laut Beleg"), ZERO)
 
     @property
     def per_diem_total(self) -> Decimal:
@@ -256,6 +265,10 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
                               f"Fahrtkosten {VEHICLE_NAMES[key]}: {_km_text(km)} km x {fmt_money(rate)}",
                               None, amount))
 
+    lodging = money(trip.lodging) if trip.lodging and trip.lodging > 0 else ZERO
+    if lodging:
+        lines.append(Line(trip.start.date(), "Übernachtungskosten laut Beleg", trip.lodging_note or None, lodging))
+
     acc = meta.accounts
     bookings: list[Booking] = []
     pd_total = sum((d.net for d in days), ZERO)
@@ -265,6 +278,10 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
     if km_total:
         bookings.append(Booking(acc.km_label, acc.payment, "0.0", acc.km,
                                 acc.contra, km_total, ZERO, km_total))
+
+    if lodging:
+        bookings.append(Booking(acc.lodging_label, acc.payment, "0.0", acc.lodging,
+                                acc.contra, lodging, ZERO, lodging))
 
     calendar_days = (trip.end.date() - trip.start.date()).days + 1
     return Statement(trip, meta, rules, days, lines, bookings, calendar_days)

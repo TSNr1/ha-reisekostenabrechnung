@@ -11,7 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.wizard import Pending, parse_km, parse_meals
+from .core.wizard import Pending, parse_km, parse_lodging, parse_meals
 from .manager import ReisekostenManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,12 +34,13 @@ ADD_TRIP_SCHEMA = vol.Schema({
     vol.Optional("purpose"): cv.string,
     vol.Optional("overnight"): cv.boolean,
     vol.Optional("km_car"): vol.Coerce(float),
+    vol.Optional("lodging"): cv.string,
     vol.Optional("meals"): cv.string,
 })
 
 ANSWER_SCHEMA = vol.Schema({
     vol.Required("trip_id"): cv.string,
-    vol.Required("step"): vol.In(["name", "purpose", "km", "overnight", "meals"]),
+    vol.Required("step"): vol.In(["name", "purpose", "km", "overnight", "lodging", "meals"]),
     vol.Required("text"): cv.string,
 })
 
@@ -51,6 +52,7 @@ REGENERATE_SCHEMA = vol.Schema({
     vol.Optional("purpose"): cv.string,
     vol.Optional("overnight"): cv.boolean,
     vol.Optional("km_car"): vol.Coerce(float),
+    vol.Optional("lodging"): cv.string,
     vol.Optional("meals"): cv.string,
 })
 EXPORT_SCHEMA = vol.Schema({
@@ -84,6 +86,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             km_car=(parse_km(str(d["km_car"])) if "km_car" in d else None)
             if manager.rules(start.year).km_enabled else parse_km("0"),
             overnight=d.get("overnight"),
+            lodging=parse_lodging(d["lodging"])[0] if "lodging" in d else None,
+            lodging_note=parse_lodging(d["lodging"])[1] if "lodging" in d else "",
             meals=parse_meals(d["meals"], start, end) if "meals" in d else None)
         await manager.async_add_trip(p)
 

@@ -24,6 +24,9 @@ add_trip:
           max: 5000
           step: 0.1
           unit_of_measurement: km
+    lodging:
+      selector:
+        text:
     meals:
       selector:
         text:
@@ -37,7 +40,7 @@ answer:
       required: true
       selector:
         select:
-          options: [name, purpose, km, overnight, meals]
+          options: [name, purpose, km, overnight, lodging, meals]
     text:
       required: true
       selector:
@@ -78,6 +81,9 @@ regenerate:
           max: 5000
           step: 0.1
           unit_of_measurement: km
+    lodging:
+      selector:
+        text:
     meals:
       selector:
         text:

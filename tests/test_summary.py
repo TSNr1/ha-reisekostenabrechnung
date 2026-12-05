@@ -7,12 +7,11 @@ from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+import corepath  # noqa: F401, E402
 
-from custom_components.reisekosten.core.engine import Accounts, Meta, Trip, build_statement  # noqa: E402
-from custom_components.reisekosten.core.rules import rules_for  # noqa: E402
-from custom_components.reisekosten.core.summary import (  # noqa: E402
+from core.engine import Accounts, Meta, Trip, build_statement  # noqa: E402
+from core.rules import rules_for  # noqa: E402
+from core.summary import (  # noqa: E402
     FILE_PATTERN, Summary, SummaryRow, in_period, period_key, period_label, render_csv, row_from_statement,
 )
 
@@ -78,13 +77,13 @@ class Csv(unittest.TestCase):
 
     def test_csv_layout_and_totals(self):
         lines = render_csv(self.summary()).split("\r\n")
-        self.assertEqual(lines[0], "Nummer;Start;Ende;Reise;Zweck;Tage;Verpflegung EUR;Kilometer;Fahrtkosten EUR;Summe EUR")
-        self.assertEqual(lines[2], "2026003;24.11.2026 06:23;24.11.2026 17:56;Bochum;FSPT;1;14,00;100;30,00;44,00")
-        self.assertEqual(lines[3], "Summe;;;;;;;;;72,00")      # ohne Aufschlüsselung gibt es nur die Gesamtsumme
+        self.assertEqual(lines[0], "Nummer;Start;Ende;Reise;Zweck;Tage;Verpflegung EUR;Kilometer;Fahrtkosten EUR;Übernachtung EUR;Summe EUR")
+        self.assertEqual(lines[2], "2026003;24.11.2026 06:23;24.11.2026 17:56;Bochum;FSPT;1;14,00;100;30,00;0,00;44,00")
+        self.assertEqual(lines[3], "Summe;;;;;;;;;;72,00")      # ohne Aufschlüsselung gibt es nur die Gesamtsumme
 
     def test_csv_protects_against_formulas_and_quotes_semicolons(self):
         row = render_csv(self.summary()).split("\r\n")[1]
-        self.assertTrue(row.startswith("2026001;02.11.2026 08:00;03.11.2026 08:00;\"'=Hotel; \"\"Test\"\"\";;;;;;28,00"), row)
+        self.assertTrue(row.startswith("2026001;02.11.2026 08:00;03.11.2026 08:00;\"'=Hotel; \"\"Test\"\"\";;;;;;;28,00"), row)
 
     def test_totals(self):
         s = self.summary()
@@ -97,7 +96,7 @@ class PdfOutput(unittest.TestCase):
         pytest = __import__("importlib").util.find_spec("reportlab")
         if pytest is None:
             self.skipTest("reportlab fehlt")
-        from custom_components.reisekosten.core.pdf import render_summary_pdf
+        from core.pdf import render_summary_pdf
 
         rows = [SummaryRow(f"20260{i:02d}", dt(1, 1 + i % 27), dt(1, 1 + i % 27, 18), f"Ort <{i}> & Co", "Zweck & <b>",
                            Decimal("14"), 1, Decimal("14"), Decimal("0"), Decimal("0")) for i in range(1, 60)]

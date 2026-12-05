@@ -16,7 +16,7 @@ fragt sie auf dem Handy nach Reiseziel, Zweck, Kilometern (und ggf. Übernachtun
 **Grenzen (Stand jetzt):**
 - Nur **Deutschland** (Inlandspauschalen 14 € / 28 € / 14 €, Stand 2026), keine Auslandspauschalen. Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
 - Keine **Dreimonatsfrist** bei längerer Tätigkeit am selben Ort, keine steuerliche Prüfung der „ersten Tätigkeitsstätte“.
-- **Übernachtungs- und Hotelkosten mit Beleg** werden nicht berechnet, nur Verpflegung und Kilometer.
+- **Hotelkosten** lassen sich als Betrag laut Rechnung erfassen (optional, siehe [Hotelkosten](#hotelkosten-optional)); der **Beleg selbst** (Foto/PDF) wird noch nicht in der Abrechnung abgelegt. Eine Übernachtungspauschale ohne Beleg gibt es nicht.
 - Eine Person und eine Heimzone (optional eine Arbeitszone) je Einrichtung.
 - Rückfragen funktionieren über die Home-Assistant-Companion-App. Getestet ist **Android**; ob die Texteingabe auf dem iPhone gleich funktioniert, ist nicht geprüft.
 - Das Ergebnis ist eine Hilfe, **keine Steuerberatung** (siehe Haftungsausschluss).
@@ -72,6 +72,16 @@ Bei „Eigene Konten“ gelten die Konten aus *Rechtliche Vorgaben und Konten* f
 
 ## Erinnerung an offene Fragen
 Wird eine Rückfrage nicht beantwortet, erinnert die Integration daran: standardmäßig **3-mal im Abstand von 3 Stunden**, danach **alle 24 Stunden**, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung (gleicher Tag) und nennt, seit wann die Reise offen ist. Sobald du eine Frage beantwortest und die nächste kommt, beginnt der Zeitraum neu. Abstand, Anzahl und der spätere Abstand lassen sich unter *Optionen → Grunddaten* ändern; **0 Stunden schaltet die Erinnerung aus**, und 0 beim späteren Abstand beendet sie nach den kurzen Erinnerungen. Nach einem Neustart von Home Assistant zählt der Ablauf wieder von vorn.
+
+## Hotelkosten (optional)
+Wer Übernachtungen beim Arbeitgeber abrechnet, kann die Hotelkosten mit erfassen. Das wird **bei der Einrichtung** (oder später unter *Optionen → Grunddaten*) mit dem Schalter *Hotelkosten bei Übernachtungen erfragen* ein- oder ausgeschaltet; **standardmäßig ist es aus**. Wer seine Hotelrechnungen ohnehin in der Buchhaltung führt, lässt es aus und merkt nichts davon.
+
+Ist der Schalter an und gab es eine Übernachtung, fragt die Integration nach der Übernachtungs-Frage: *Übernachtungskosten laut Rechnung, gesamt und brutto, ohne Frühstück und Verpflegung?* Antwort: der **Betrag**, gern mit Hotel oder Rechnungsnummer als Verweis auf den Beleg, z. B. `189,90 Hotel Mercure, RE 4711`. Mit *Keine* (oder `-`) gibt es keine Hotelkosten.
+
+- Der Betrag erscheint als eigene Zeile **Übernachtungskosten laut Beleg** in der Abrechnung, geht in die Summe ein und steht in der Buchungsliste auf einem eigenen Konto (SKR03/04 für Selbstständige 4676/6680, für Angestellte 4666/6660; bei eigenem Kontenrahmen unter *Rechtliche Vorgaben und Konten* einstellbar).
+- Die Monats-/Jahresübersicht bekommt eine Spalte *Übernachtung*.
+- Nachträglich ändern: Dienst `reisekosten.regenerate` mit `lodging`, z. B. `100 Pension Müller`. Bei `reisekosten.add_trip` geht das ebenfalls.
+- **Hinweise:** Der Betrag wird brutto als Gesamtbetrag gebucht, **Vorsteuer wird nicht ausgewiesen**. Ein im Zimmerpreis enthaltenes Frühstück gehört nicht in den Betrag; es wird über die Frage nach gestellten Mahlzeiten gekürzt. Wie das im Einzelfall zu behandeln ist, klärst du mit Steuerberater oder Arbeitgeber.
 
 ## Monats- und Jahresübersicht
 Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
@@ -164,7 +174,7 @@ Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste 
 **Als Nächstes**
 - **Auslandsreisen:** Land pro Reise (Frage auf dem Handy, Vorschlag aus Kalender oder Standort), Auslandspauschalen je Land und Jahr, Übernachtungspauschalen, besondere An-/Abreise- und Durchreiseregeln.
 - **Dreimonatsfrist:** Hinweis und Berechnung, wenn du länger als drei Monate an derselben Tätigkeitsstätte bist.
-- **Übernachtungs- und Hotelkosten mit Beleg** statt nur Verpflegung und Kilometer.
+- **Belege zu den Hotelkosten:** Foto oder PDF der Hotelrechnung über einen OneDrive-Ordner der Reise zuordnen und an die Abrechnungs-PDF anhängen (die Beträge selbst gibt es seit 0.15.0).
 
 **Danach**
 - **Eigene Dashboard-Karte** statt der Entitäten-Karten, mit Bearbeiten und PDF-Vorschau.
@@ -180,7 +190,7 @@ Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Hinweise
 - Keine Steuerberatung. Pauschalen und Konten bitte mit dem Steuerberater abstimmen.
-- Nicht umgesetzt: Dreimonatsfrist, Ausland, Belege/tatsächliche Übernachtungskosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
+- Nicht umgesetzt: Dreimonatsfrist, Ausland, Beleg-Anhang zu den Hotelkosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
 
 ## Haftungsausschluss
 Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** bereitgestellt.
@@ -197,4 +207,4 @@ Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** be
 **Releases:** Ändert sich beim Merge auf `main` die `version` in `custom_components/reisekosten/manifest.json`, legt der Workflow `release.yml` automatisch das Release `v<Version>` an. Er führt vorher die Tests aus und nimmt als Beschreibung den Abschnitt `## [<Version>]` aus `CHANGELOG.md` (fehlt er, bricht der Workflow ab). Gibt es den Tag schon, passiert nichts. Über *Actions → Release → Run workflow* lässt sich ein fehlendes Release für die aktuelle Version nachträglich erzeugen.
 
 ## English summary
-Home Assistant custom integration for **German** business-trip expense statements (Reisekostenabrechnung). It watches a `person`, detects trips that exceed the minimum duration, asks for destination, purpose, mileage, overnight stays and provided meals on the phone, suggests data from your calendars, calculates meal allowances for Germany (2026 rates) and creates a PDF statement with a booking list (SKR03/SKR04), optionally copied to OneDrive. Supports self-employed, employees or both, an optional workplace zone, corrections from a dashboard, and monthly or yearly summaries as PDF and CSV (buttons or service; the previous year's summary is created automatically on 1 January). Install via HACS (custom repository, category *Integration*) or manually. **Planned:** foreign-country rates, three-month rule, hotel costs with receipts, own dashboard card. **Beta. The user interface is available in German and English; the README and the generated statement are in German. This is not tax advice.**
+Home Assistant custom integration for **German** business-trip expense statements (Reisekostenabrechnung). It watches a `person`, detects trips that exceed the minimum duration, asks for destination, purpose, mileage, overnight stays and provided meals on the phone, suggests data from your calendars, calculates meal allowances for Germany (2026 rates) and creates a PDF statement with a booking list (SKR03/SKR04), optionally copied to OneDrive. Supports self-employed, employees or both, an optional workplace zone, corrections from a dashboard, optional hotel costs per receipt (off by default, chosen during setup), and monthly or yearly summaries as PDF and CSV (buttons or service; the previous year's summary is created automatically on 1 January). Install via HACS (custom repository, category *Integration*) or manually. **Planned:** foreign-country rates, three-month rule, attaching receipts to hotel costs, own dashboard card. **Beta. The user interface is available in German and English; the README and the generated statement are in German. This is not tax advice.**
