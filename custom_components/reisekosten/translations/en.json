@@ -16,6 +16,7 @@
           "employment": "Employment",
           "work_zone": "Workplace (zone, employees only; commutes are not business trips)",
           "chart": "Chart of accounts for the booking list",
+          "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       }
@@ -51,6 +52,7 @@
           "employment": "Employment",
           "work_zone": "Workplace (zone, employees only; commutes are not business trips)",
           "chart": "Chart of accounts for the booking list",
+          "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       },
@@ -62,6 +64,7 @@
           "km_enabled": "Bill mileage (off if the vehicle is a business vehicle)",
           "account_per_diem": "Account per diem",
           "account_km": "Account mileage",
+          "account_lodging": "Account for lodging costs (own chart of accounts)",
           "account_contra": "Counter account",
           "payment": "Payment method"
         }
@@ -147,6 +150,10 @@
           "name": "Kilometers car",
           "description": ""
         },
+        "lodging": {
+          "name": "Hotel costs",
+          "description": "Amount and note, e.g. 189.90 Hotel Mercure, inv. 4711"
+        },
         "meals": {
           "name": "Provided meals",
           "description": "08.01 FA, 09.01 M"
@@ -214,6 +221,10 @@
         "km_car": {
           "name": "Car km",
           "description": ""
+        },
+        "lodging": {
+          "name": "Hotel costs",
+          "description": "Amount and note, e.g. 189.90 Hotel Mercure, inv. 4711"
         },
         "meals": {
           "name": "Meals",

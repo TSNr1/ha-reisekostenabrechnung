@@ -2,6 +2,7 @@
 import asyncio
 import sys
 import tempfile
+from decimal import Decimal
 import types
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -571,8 +572,8 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         raw = (out / result["files"][1]).read_bytes()
         self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))                      # BOM: Excel erkennt UTF-8
         text = raw.decode("utf-8-sig")
-        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;1;14,00;100;30,00;44,00", text)
-        self.assertIn("Summe;;;;;;28,00;100;30,00;58,00", text)
+        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;1;14,00;100;30,00;0,00;44,00", text)
+        self.assertIn("Summe;;;;;;28,00;100;30,00;0,00;58,00", text)
         note = self.last_notify()
         self.assertEqual(note["title"], "Reisekosten: Übersicht März 2026")
         self.assertIn("2 Reisen, Summe 58,00 EUR", note["message"])
@@ -598,8 +599,8 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         self.m.entry = types.SimpleNamespace(data=Entry.data, options={"rules": {"p8": "20"}})
         await self.m.async_export(2026, 3, ("csv",))
         text = Path(self.tmp, "reisekosten", "Reisekostenuebersicht_2026-03.csv").read_text(encoding="utf-8-sig")
-        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;;;;;44,00", text)   # keine Aufschlüsselung
-        self.assertIn("Summe;;;;;;;;;58,00", text)
+        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;;;;;;44,00", text)   # keine Aufschlüsselung
+        self.assertIn("Summe;;;;;;;;;;58,00", text)
 
     async def test_export_buttons_use_previous_month_and_current_year(self):
         await self._two_trips()
@@ -639,6 +640,71 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         mgr.dt_util.now = lambda: datetime(2028, 1, 1, 9, 0, tzinfo=BERLIN)  # 2027 ohne Reisen: keine Meldung
         await self.m._remind_tick()
         self.assertEqual(len(self.notes()), before)
+
+
+    def enable_hotel(self, on=True):
+        self.m.entry = types.SimpleNamespace(data={**Entry.data, "ask_hotel_costs": on}, options={})
+
+    async def two_day_trip(self, overnight="yes"):
+        self.person("not_home", utc(2, 7, 0))
+        self.person("home", utc(3, 18, 0))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        for step, text in (("name", "Bochum"), ("purpose", "FSPT"), ("km", "-"), ("overnight", overnight)):
+            self.assertTrue(await self.answer(step, text), step)
+
+    async def test_hotel_question_is_off_by_default(self):
+        await self.two_day_trip()
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Mahlzeiten")        # direkt weiter, keine Hotelfrage
+        await self.answer("meals", "-")
+        trip = self.m.data["trips"][0]
+        self.assertEqual(Decimal(trip["total"]), Decimal("28"))
+        self.assertEqual(trip["data"]["lodging"], "0")
+
+    async def test_hotel_question_adds_amount_to_statement(self):
+        self.enable_hotel()
+        await self.two_day_trip()
+        note = self.last_notify()
+        self.assertEqual(note["title"], "Reisekosten: Hotelkosten")
+        self.assertEqual(note["data"]["actions"][-1]["title"], "Keine")                   # Schnellantwort ohne Hotelrechnung
+        self.assertFalse(await self.answer("lodging", "Hotel Mercure"))                   # Betrag fehlt: Rückfrage mit Fehler
+        self.assertIn("Betrag", self.last_notify()["message"])
+        self.assertTrue(await self.answer("lodging", "189,90 Hotel Mercure, RE 4711"))
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Mahlzeiten")
+        await self.answer("meals", "-")
+        trip = self.m.data["trips"][0]
+        self.assertEqual(trip["total"], "217.90")                                          # 14 + 14 + 189,90
+        self.assertEqual(trip["data"]["lodging_note"], "Hotel Mercure, RE 4711")
+
+    async def test_no_hotel_question_without_overnight_stay_or_when_answered_none(self):
+        self.enable_hotel()
+        await self.two_day_trip(overnight="no")                                            # über Mitternacht, ohne Übernachtung
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Mahlzeiten")
+        await self.answer("meals", "-")
+        self.assertEqual(self.m.data["trips"][0]["data"]["lodging"], "0")
+        await self.two_day_trip_on(5)
+        pid = next(iter(self.m.data["pending"]))
+        await self.m._on_action(Event({"action": f"RK_{pid}|lodging|none"}))               # Knopf „Keine“
+        self.assertEqual(self.m.data["pending"][pid]["lodging"], "0")
+
+    async def two_day_trip_on(self, day):
+        self.person("not_home", utc(day, 7, 0))
+        self.person("home", utc(day + 1, 18, 0))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        for step, text in (("name", "Essen"), ("purpose", "Kurs"), ("km", "-"), ("overnight", "yes")):
+            await self.answer(step, text)
+
+    async def test_regenerate_can_add_hotel_costs_and_export_shows_them(self):
+        await self.two_day_trip()
+        await self.answer("meals", "-")
+        number = self.m.data["trips"][0]["number"]
+        await self.m.async_regenerate(number, {"lodging": "100 Pension Müller"})
+        self.assertEqual(self.m.data["trips"][0]["total"], "128.00")
+        result = await self.m.async_export(2026, 3, ("csv",))
+        text = Path(self.tmp, "reisekosten", result["files"][0]).read_text(encoding="utf-8-sig")
+        self.assertIn(";2;28,00;0;0,00;100,00;128,00", text)
+        self.assertIn("Summe;;;;;;28,00;0;0,00;100,00;128,00", text)
 
 
 if __name__ == "__main__":

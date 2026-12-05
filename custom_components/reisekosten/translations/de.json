@@ -16,6 +16,7 @@
           "employment": "Tätigkeit",
           "work_zone": "Arbeitsstätte (Zone, nur für Angestellte; Wege Wohnung–Arbeit sind keine Dienstreise)",
           "chart": "Kontenrahmen für die Buchungsliste",
+          "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       }
@@ -51,6 +52,7 @@
           "employment": "Tätigkeit",
           "work_zone": "Arbeitsstätte (Zone, nur für Angestellte; Wege Wohnung–Arbeit sind keine Dienstreise)",
           "chart": "Kontenrahmen für die Buchungsliste",
+          "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       },
@@ -62,6 +64,7 @@
           "km_enabled": "Kilometer abrechnen (aus, wenn das Fahrzeug über den Betrieb läuft)",
           "account_per_diem": "Konto Verpflegungspauschale",
           "account_km": "Konto Fahrtkosten",
+          "account_lodging": "Konto Übernachtungskosten (bei eigenem Kontenrahmen)",
           "account_contra": "Gegenkonto",
           "payment": "Zahlweise"
         }
@@ -147,6 +150,10 @@
           "name": "Kilometer Pkw",
           "description": ""
         },
+        "lodging": {
+          "name": "Hotelkosten",
+          "description": "Betrag und Hinweis, z. B. 189,90 Hotel Mercure, RE 4711"
+        },
         "meals": {
           "name": "Gestellte Mahlzeiten",
           "description": "08.01 FA, 09.01 M"
@@ -214,6 +221,10 @@
         "km_car": {
           "name": "Kilometer Pkw",
           "description": ""
+        },
+        "lodging": {
+          "name": "Hotelkosten",
+          "description": "Betrag und Hinweis, z. B. 189,90 Hotel Mercure, RE 4711"
         },
         "meals": {
           "name": "Mahlzeiten",

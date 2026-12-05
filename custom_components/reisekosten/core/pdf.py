@@ -199,7 +199,9 @@ def render_summary_pdf(summary, path: str | Path) -> Path:
     def money(v):
         return "-" if v is None else fmt_money(v)
 
-    data = [["Nr.", "Zeitraum", "Reise / Zweck", "Tage", "Verpflegung", "Fahrtkosten", "Summe"]]
+    with_hotel = summary.lodging_total > 0          # Spalte nur, wenn es Übernachtungskosten gibt
+    data = [["Nr.", "Zeitraum", "Reise / Zweck", "Tage", "Verpflegung", "Fahrtkosten"]
+            + (["Übernachtung"] if with_hotel else []) + ["Summe"]]
     for r in summary.rows:
         text = escape(r.name or "")
         if r.purpose:
@@ -207,11 +209,16 @@ def render_summary_pdf(summary, path: str | Path) -> Path:
         zeitraum = (f"{r.start:%d.%m.%y}" if r.start.date() == r.end.date()
                     else f"{r.start:%d.%m.%y} - {r.end:%d.%m.%y}")
         data.append([r.number, zeitraum, Paragraph(text, cell), "" if r.days is None else str(r.days),
-                     money(r.per_diem), money(r.km_amount), fmt_money(r.total)])
+                     money(r.per_diem), money(r.km_amount)] + ([money(r.lodging)] if with_hotel else [])
+                    + [fmt_money(r.total)])
     gaps = summary.has_gaps          # Teilsummen wären neben der Gesamtsumme irreführend
     data.append(["", "", f"Summe ({len(summary.rows)} Reisen)", "", "-" if gaps else fmt_money(summary.per_diem_total),
-                 "-" if gaps else fmt_money(summary.km_amount_total), fmt_money(summary.total)])
-    table = Table(data, colWidths=[20 * mm, 42 * mm, 104 * mm, 14 * mm, 28 * mm, 28 * mm, 28 * mm], repeatRows=1)
+                 "-" if gaps else fmt_money(summary.km_amount_total)]
+                + (["-" if gaps else fmt_money(summary.lodging_total)] if with_hotel else [])
+                + [fmt_money(summary.total)])
+    widths = [20 * mm, 42 * mm, 78 * mm, 14 * mm, 28 * mm, 28 * mm, 28 * mm, 28 * mm] if with_hotel else \
+        [20 * mm, 42 * mm, 104 * mm, 14 * mm, 28 * mm, 28 * mm, 28 * mm]
+    table = Table(data, colWidths=widths, repeatRows=1)
     last = len(data) - 1
     table.setStyle(TableStyle([
         ("FONT", (0, 0), (-1, -1), "Helvetica", 8.5),

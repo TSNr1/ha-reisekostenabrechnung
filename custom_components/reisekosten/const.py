@@ -17,10 +17,11 @@ CONF_ODOMETER = "odometer"                    # Kilometerzähler-Sensor für den
 EMPLOYMENT_OPTIONS = ("self_employed", "employee", "both")
 CHART_OPTIONS = ("skr03", "skr04", "custom")
 ACTIVITY_SELF, ACTIVITY_EMPLOYEE = "self", "employee"
-# Standardkonten je Kontenrahmen und Tätigkeit: Verpflegungsmehraufwand / Fahrtkosten
+CONF_ASK_HOTEL = "ask_hotel_costs"            # Hotelkosten (laut Beleg) bei Übernachtungen erfragen
+# Standardkonten je Kontenrahmen und Tätigkeit: Verpflegungsmehraufwand / Fahrtkosten / Übernachtung
 ACCOUNT_TABLE = {
-    "skr03": {ACTIVITY_SELF: ("4674", "4673"), ACTIVITY_EMPLOYEE: ("4664", "4663")},
-    "skr04": {ACTIVITY_SELF: ("6674", "6673"), ACTIVITY_EMPLOYEE: ("6664", "6663")},
+    "skr03": {ACTIVITY_SELF: ("4674", "4673", "4676"), ACTIVITY_EMPLOYEE: ("4664", "4663", "4666")},
+    "skr04": {ACTIVITY_SELF: ("6674", "6673", "6680"), ACTIVITY_EMPLOYEE: ("6664", "6663", "6660")},
 }
 
 # Optionen
@@ -39,6 +40,7 @@ ONEDRIVE_FOLDER = "Reisekosten"        # Unterordner im App-Ordner von OneDrive
 OPT_OUTPUT_DIR = "output_dir"       # leer = <config>/www/reisekosten
 ACC_PER_DIEM = "account_per_diem"
 ACC_KM = "account_km"
+ACC_LODGING = "account_lodging"
 ACC_CONTRA = "account_contra"
 ACC_PAYMENT = "payment"
 

@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ACC_CONTRA, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
+    ACC_CONTRA, ACC_LODGING, CONF_ASK_HOTEL, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
     CONF_CALENDARS, CONF_CITY, CONF_COMPANY, CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE,
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
     CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
@@ -30,7 +30,7 @@ from .core.summary import (
     FILE_PREFIX, Summary, SummaryRow, in_period, period_key, render_csv, row_from_statement,
 )
 from .core.wizard import (
-    Pending, apply_answer, meals_to_text, next_step, parse_km, parse_meals, qualifies, qualifies_span,
+    Pending, apply_answer, meals_to_text, next_step, parse_km, parse_lodging, parse_meals, qualifies, qualifies_span,
     to_trip,
 )
 
@@ -76,6 +76,11 @@ class ReisekostenManager:
     def cfg(self) -> dict[str, Any]:
         return {**self.entry.data, **self.entry.options}
 
+    @property
+    def ask_hotel(self) -> bool:
+        """Hotelkosten bei Übernachtungen erfragen? (Einrichtung; Standard: aus)"""
+        return bool(self.cfg.get(CONF_ASK_HOTEL, False))
+
     def default_activity(self) -> str | None:
         """Tätigkeit neuer Reisen; None = bei „beides“ per Handyfrage klären."""
         return {"employee": ACTIVITY_EMPLOYEE, "both": None}.get(self.cfg.get(CONF_EMPLOYMENT), ACTIVITY_SELF)
@@ -88,9 +93,9 @@ class ReisekostenManager:
         acc = c.get(OPT_ACCOUNTS) or {}
         chart = ACCOUNT_TABLE.get(c.get(CONF_CHART) or "custom")
         if chart:                                  # SKR03/SKR04: Konten nach Tätigkeit
-            per_diem, km = chart[p.activity or ACTIVITY_SELF]
+            per_diem, km, lodging = chart[p.activity or ACTIVITY_SELF]
         else:
-            per_diem, km = acc.get(ACC_PER_DIEM, "4664"), acc.get(ACC_KM, "")
+            per_diem, km, lodging = acc.get(ACC_PER_DIEM, "4664"), acc.get(ACC_KM, ""), acc.get(ACC_LODGING, "")
         person_state = self.hass.states.get(c[CONF_PERSON])
         user = (person_state.name if person_state else c[CONF_NAME]).replace(" ", "")
         return Meta(
@@ -102,7 +107,7 @@ class ReisekostenManager:
             + (f"; mehrere Abwesenheiten am {p.start:%d.%m.%Y} zusammengerechnet "
                f"({p.away_minutes // 60}:{p.away_minutes % 60:02d} Std.)" if p.away_minutes else ""),
             accounts=Accounts(
-                per_diem=per_diem, km=km,
+                per_diem=per_diem, km=km, lodging=lodging,
                 contra=acc.get(ACC_CONTRA, ""), payment=acc.get(ACC_PAYMENT, "Bar")),
         )
 
@@ -212,7 +217,7 @@ class ReisekostenManager:
         if not self.data["pending"] or not text.strip():
             return False
         pid = next(iter(self.data["pending"]))
-        step = next_step(Pending.from_dict(self.data["pending"][pid]), self.rules(2026))
+        step = next_step(Pending.from_dict(self.data["pending"][pid]), self.rules(2026), self.ask_hotel)
         return bool(step) and await self.async_answer(pid, step, text)
 
     def signed_link(self, number: str, hours: int = 24 * 7) -> str | None:
@@ -260,7 +265,7 @@ class ReisekostenManager:
         open_trips = []
         for raw in self.data["pending"].values():
             p = Pending.from_dict(raw)
-            step = next_step(p, self.rules(p.end.year))
+            step = next_step(p, self.rules(p.end.year), self.ask_hotel)
             open_trips.append({"id": p.id, "start": p.start.isoformat(), "end": p.end.isoformat(),
                                "name": p.name, "waiting_for": step or "fertig"})
         return {"month_total": month, "year_total": year, "year_count": year_count, "last": last,
@@ -413,7 +418,7 @@ class ReisekostenManager:
     # ------------------------------------------------------------------ Rückfragen
     async def _advance(self, p: Pending) -> None:
         """Speichert den Stand und stellt die nächste Frage bzw. schließt die Abrechnung ab."""
-        step = next_step(p, self.rules(p.end.year))
+        step = next_step(p, self.rules(p.end.year), self.ask_hotel)
         self.data["pending"][p.id] = p.to_dict()
         await self._save()
         if step is None:
@@ -436,6 +441,11 @@ class ReisekostenManager:
             return "Reisekosten: Kilometer", "Gefahrene Kilometer mit dem Pkw (gesamt)? Bei keinen: „Keine“ tippen.", True
         if step == "overnight":
             return "Reisekosten: Übernachtung", "Gab es eine Übernachtung auswärts?", False
+        if step == "lodging":
+            return ("Reisekosten: Hotelkosten",
+                    "Übernachtungskosten laut Rechnung, gesamt und brutto, ohne Frühstück und Verpflegung? "
+                    "Betrag und gern Hotel oder Rechnungsnummer, z. B. 189,90 Hotel Mercure, RE 4711. "
+                    "Ohne Hotelrechnung: „Keine“ tippen.", True)
         return ("Reisekosten: Mahlzeiten",
                 "Gestellte Mahlzeiten? Beispiel: 08.01 FA, 09.01 M (F=Frühstück, M=Mittag, A=Abend). Wurden keine gestellt: „Keine“ tippen.",
                 True)
@@ -467,7 +477,7 @@ class ReisekostenManager:
                 if delay is None or now - info["last"] < delay:
                     continue
                 p = Pending.from_dict(raw)
-                step = next_step(p, self.rules(p.end.year))
+                step = next_step(p, self.rules(p.end.year), self.ask_hotel)
                 if step is not None:
                     await self._ask(p, step, reminder=True)
 
@@ -508,7 +518,7 @@ class ReisekostenManager:
                                 "title": f"Übernehmen: {suggestion}"[:40]})
             if step == "name":
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|discard", "title": "Keine Dienstreise"})
-            elif step in ("km", "meals"):
+            elif step in ("km", "lodging", "meals"):
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|none", "title": "Keine"})
         elif step == "activity":
             actions = [{"action": f"{ACTION_PREFIX}{p.id}|{step}|self", "title": "Selbstständig"},
@@ -561,7 +571,7 @@ class ReisekostenManager:
                 _LOGGER.debug("Antwort für unbekannte Reise %s", pid)
                 return False
             p = Pending.from_dict(raw)
-            if next_step(p, self.rules(p.end.year)) != step:
+            if next_step(p, self.rules(p.end.year), self.ask_hotel) != step:
                 _LOGGER.debug("Veraltete Antwort für Schritt %s ignoriert", step)
                 return False
             try:
@@ -821,6 +831,8 @@ class ReisekostenManager:
                 p.km_car = parse_km(str(changes["km_car"]))
             if "overnight" in changes:
                 p.overnight = bool(changes["overnight"])
+            if "lodging" in changes:
+                p.lodging, p.lodging_note = parse_lodging(str(changes["lodging"]))
             if "meals" in changes:
                 p.meals = parse_meals(changes["meals"], p.start, p.end)
             statement, path, link, extra = await self._create_pdf(p, trip["number"], trip["file"])

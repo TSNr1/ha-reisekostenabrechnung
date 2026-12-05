@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.15.0]
+### Neu
+- **Hotelkosten laut Beleg (optional).** Wer Übernachtungen beim Arbeitgeber abrechnet, kann die Hotelkosten in der Abrechnung mit erfassen. Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Schalter *Hotelkosten bei Übernachtungen erfragen*; er ist standardmäßig **aus**, wer die Hotelrechnungen ohnehin in seiner Buchhaltung führt, bemerkt also keine Änderung.
+- Ist er an und gab es eine Übernachtung, fragt die Integration auf dem Handy nach dem Betrag laut Rechnung, gern mit Hotel oder Rechnungsnummer als Verweis auf den Beleg (z. B. `189,90 Hotel Mercure, RE 4711`). *Keine* überspringt die Frage. Der Betrag erscheint als eigene Zeile in der Abrechnung, geht in die Summe und die Buchungsliste ein (eigenes Konto; SKR03/04 vorbelegt, bei eigenem Kontenrahmen einstellbar) und hat in der Monats-/Jahresübersicht eine eigene Spalte *Übernachtung*.
+- Die Dienste `reisekosten.add_trip`, `reisekosten.answer` (Schritt `lodging`) und `reisekosten.regenerate` kennen das neue Feld `lodging`.
+### Hinweise
+- Der Betrag wird brutto gebucht, Vorsteuer wird nicht ausgewiesen. Ein im Zimmerpreis enthaltenes Frühstück gehört nicht in den Betrag, sondern wird über die gestellten Mahlzeiten gekürzt.
+- Die CSV-Übersicht hat eine zusätzliche Spalte *Übernachtung EUR* vor der Summe. Wer die CSV automatisch einliest, sollte die Spaltenzuordnung prüfen.
+- Der Beleg selbst (Foto/PDF) wird in dieser Version noch nicht abgelegt; das ist als Nächstes geplant.
+- Nach dem Update Home Assistant neu starten.
+
 ## [0.14.0]
 ### Neu
 - **Monats- und Jahresübersicht als Export.** Alle Abrechnungen eines Monats oder Jahres lassen sich als PDF (Querformat, mit Summenzeile) und als CSV für Steuerberater oder Buchhaltung ausgeben. Die CSV nutzt Semikolon, Dezimalkomma und UTF-8 mit BOM und öffnet in Excel direkt richtig. Eine Reise zählt in den Monat, in dem sie endet.

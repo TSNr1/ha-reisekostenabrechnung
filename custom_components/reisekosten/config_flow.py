@@ -11,7 +11,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
-    ACC_CONTRA, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
+    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
     CHART_OPTIONS, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER, CONF_WORK_ZONE, EMPLOYMENT_OPTIONS,
     CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE, DEFAULT_ZONE, DOMAIN,
     OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE,
@@ -87,6 +87,7 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=list(CHART_OPTIONS), translation_key="chart",
                 mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Required(CONF_ASK_HOTEL, default=bool(cur.get(CONF_ASK_HOTEL, False))): selector.BooleanSelector(),
         vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         vol.Required(CONF_NOTIFY, **_d(cur, CONF_NOTIFY)): selector.SelectSelector(
@@ -169,6 +170,7 @@ class ReisekostenOptionsFlow(OptionsFlow):
             self._rules_draft = {
                 "accounts": {
                     ACC_PER_DIEM: user_input[ACC_PER_DIEM], ACC_KM: user_input[ACC_KM],
+                    ACC_LODGING: user_input.get(ACC_LODGING, ""),
                     ACC_CONTRA: user_input[ACC_CONTRA], ACC_PAYMENT: user_input[ACC_PAYMENT],
                 },
                 "km_enabled": bool(user_input["km_enabled"]),
@@ -185,6 +187,7 @@ class ReisekostenOptionsFlow(OptionsFlow):
             vol.Required("km_enabled", default=km_on): selector.BooleanSelector(),
             vol.Optional(ACC_PER_DIEM, default=acc.get(ACC_PER_DIEM, "4664")): selector.TextSelector(),
             vol.Optional(ACC_KM, default=acc.get(ACC_KM, "")): selector.TextSelector(),
+            vol.Optional(ACC_LODGING, default=acc.get(ACC_LODGING, "")): selector.TextSelector(),
             vol.Optional(ACC_CONTRA, default=acc.get(ACC_CONTRA, "")): selector.TextSelector(),
             vol.Optional(ACC_PAYMENT, default=acc.get(ACC_PAYMENT, "Bar")): selector.TextSelector(),
         }
