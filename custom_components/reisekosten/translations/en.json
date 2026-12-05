@@ -44,6 +44,7 @@
           "output_dir": "Folder for the PDFs (pick one or type your own path)",
           "upload_onedrive": "Also upload to OneDrive (app folder of the HA OneDrive integration, subfolder “Reisekosten”)",
           "calendar_required": "Only ask if a calendar event matches the trip (needs calendars)",
+          "auto_year_export": "Create last year's summary automatically in January",
           "reminder_hours": "Reminder for open questions: interval in hours (0 = no reminders)",
           "reminder_count": "Number of reminders at the short interval",
           "reminder_later_hours": "Then interval in hours until answered (0 = no more reminders)",
@@ -107,6 +108,13 @@
         "skr03": "SKR03",
         "skr04": "SKR04",
         "custom": "Own accounts (enter under \"Legal settings\")"
+      }
+    },
+    "export_format": {
+      "options": {
+        "both": "PDF and CSV",
+        "pdf": "PDF only",
+        "csv": "CSV only"
       }
     }
   },
@@ -216,6 +224,24 @@
     "list_trips": {
       "name": "List statements",
       "description": "Returns all statements with number, period and amount."
+    },
+    "export_summary": {
+      "name": "Create monthly or yearly summary",
+      "description": "Creates a summary of all statements of a month or year as PDF and/or CSV and sends the link to your phone. Without a year the current year is used, without a month the whole year.",
+      "fields": {
+        "year": {
+          "name": "Year",
+          "description": ""
+        },
+        "month": {
+          "name": "Month (empty = whole year)",
+          "description": ""
+        },
+        "format": {
+          "name": "Format",
+          "description": ""
+        }
+      }
     }
   },
   "entity": {
@@ -282,6 +308,15 @@
       },
       "btn_resend": {
         "name": "Resend open question"
+      },
+      "btn_export_month": {
+        "name": "Create summary for last month"
+      },
+      "btn_export_year": {
+        "name": "Create summary for this year"
+      },
+      "btn_export_last_year": {
+        "name": "Create summary for last year"
       }
     }
   }

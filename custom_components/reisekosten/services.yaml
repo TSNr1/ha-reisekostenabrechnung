@@ -82,3 +82,26 @@ regenerate:
       selector:
         text:
 list_trips:
+export_summary:
+  fields:
+    year:
+      selector:
+        number:
+          min: 2000
+          max: 2100
+          mode: box
+    month:
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    format:
+      default: both
+      selector:
+        select:
+          translation_key: export_format
+          options:
+            - both
+            - pdf
+            - csv

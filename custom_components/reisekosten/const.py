@@ -30,6 +30,7 @@ OPT_UPLOAD_ONEDRIVE = "upload_onedrive"
 OPT_REMINDER_HOURS = "reminder_hours"             # Abstand der ersten Erinnerungen (0 = keine Erinnerung)
 OPT_REMINDER_COUNT = "reminder_count"             # so viele Erinnerungen im kurzen Abstand
 OPT_REMINDER_LATER_HOURS = "reminder_later_hours"  # danach dieser Abstand, bis die Frage beantwortet ist (0 = Schluss)
+OPT_AUTO_YEAR_EXPORT = "auto_year_export"           # Jahresübersicht des Vorjahres automatisch im Januar erstellen
 DEFAULT_REMINDER_HOURS = 3
 DEFAULT_REMINDER_COUNT = 3
 DEFAULT_REMINDER_LATER_HOURS = 24
@@ -43,6 +44,7 @@ ACC_PAYMENT = "payment"
 
 DEFAULT_ZONE = "zone.home"
 OUTPUT_SUBDIR = ("reisekosten",)               # <config>/reisekosten - NICHT unter www (dort wäre es öffentlich)
+EXPORT_VIEW_URL = "/api/reisekosten/export/{filename}"  # Monats-/Jahresübersichten, ebenfalls nur mit Anmeldung/Signatur
 PDF_VIEW_URL = "/api/reisekosten/pdf/{number}"  # nur mit Anmeldung bzw. signiertem Link abrufbar
 ARRIVAL_DEBOUNCE_SECONDS = 180                # so lange muss die Person "zuhause" sein
 STORAGE_KEY = f"{DOMAIN}.data"
