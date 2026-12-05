@@ -11,12 +11,12 @@ fragt sie auf dem Handy nach Reiseziel, Zweck, Kilometern (und ggf. Übernachtun
 <p align="center"><img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/beispiel-abrechnung.png" width="420" alt="Beispiel einer erzeugten Abrechnung (Beispieldaten)"></p>
 
 ## Was die Integration kann – und was nicht
-**Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, an unbeantwortete Fragen erinnern, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen, PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
+**Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, an unbeantwortete Fragen erinnern, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen (inkl. Dreimonatsfrist), PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
 
 **Grenzen (Stand jetzt):**
 - **Nur nach dem deutschen Steuerrecht, bei Hauptwohnsitz in Deutschland.** Andere Steuersysteme (z. B. Österreich, Schweiz, Frankreich) sind nicht abgebildet; auch die Länderangabe bei Auslandsreisen rechnet immer aus Sicht eines Wohnsitzes in Deutschland.
 - Inland (14 € / 28 € / 14 €, Stand 2026) und **Ausland** (Verpflegungspauschalen laut BMF-Tabelle 2026, optional zuschaltbar, ohne Übernachtungspauschalen). Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
-- Keine **Dreimonatsfrist** bei längerer Tätigkeit am selben Ort, keine steuerliche Prüfung der „ersten Tätigkeitsstätte“.
+- **Dreimonatsfrist** nur über die Orte der Kalendertermine und erst ab Einrichtung bzw. ab Version 0.17.0 (siehe [Dreimonatsfrist](#dreimonatsfrist)); keine steuerliche Prüfung der „ersten Tätigkeitsstätte“.
 - **Hotelkosten** lassen sich als Betrag laut Rechnung erfassen (optional, siehe [Hotelkosten](#hotelkosten-optional)); der **Beleg selbst** (Foto/PDF) wird noch nicht in der Abrechnung abgelegt. Eine Übernachtungspauschale ohne Beleg gibt es nicht.
 - Eine Person und eine Heimzone (optional eine Arbeitszone) je Einrichtung.
 - Rückfragen funktionieren über die Home-Assistant-Companion-App. Getestet ist **Android**; ob die Texteingabe auf dem iPhone gleich funktioniert, ist nicht geprüft.
@@ -93,6 +93,27 @@ Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Sc
 - Maßgebend ist der Ort, den du vor 24 Uhr Ortszeit erreichst (Anreise- und Zwischentage) bzw. der letzte Tätigkeitsort (Abreisetag). Gib das Land entsprechend an.
 - Übernachtungspauschalen gibt es nicht; Hotelkosten laufen weiter über die Hotelkosten-Option. In der Übersicht (CSV) steht eine neue letzte Spalte *Länder*.
 
+## Dreimonatsfrist
+Die Verpflegungspauschale gibt es bei einer längerfristigen Tätigkeit an **derselben Tätigkeitsstätte** nur für die ersten drei Monate (§ 9 Abs. 4a Satz 6 und 7 EStG). Die Integration erkennt das über die **Adresse im Ort-Feld deiner Kalendertermine** und braucht deshalb einen eingerichteten Kalender mit Orten. Fahrt- und Hotelkosten sind nicht betroffen, nur die Pauschale. Der Schalter *Dreimonatsfrist prüfen* (Einrichtung und *Optionen → Grunddaten*) ist standardmäßig **an**.
+
+**So wird gezählt:**
+- Verglichen wird die **Adresse** (Straße mit Hausnummer und Postleitzahl; ohne PLZ der ganze Text). Verschiedene Kunden gelten auch bei kurzer Entfernung als verschiedene Orte. Die eigene Firmenadresse zählt nie.
+- Eine **Kette** beginnt, sobald innerhalb von **sieben aufeinanderfolgenden Tagen mindestens drei Tage** an derselben Adresse liegen (auch über den Wochenwechsel, z. B. Samstag bis Montag). Der erste dieser Tage ist der Fristbeginn.
+- Die Kette **bleibt bestehen**, solange zwischen zwei Aufenthalten höchstens 28 Tage liegen. Auch ein einzelner Tag hält sie aufrecht; schwächere Wochen unterbrechen sie nicht. Erst **28 Tage am Stück ohne Aufenthalt** beenden sie. Eine neue Kette braucht wieder drei Tage innerhalb von sieben Tagen.
+- Die Pauschale gibt es bis zum Tag vor dem Ablauf von drei Monaten ab Fristbeginn.
+
+**Ablauf:**
+1. Läuft eine Kette auf die drei Monate zu (ab zwei Monaten), kommt **einmal ein Hinweis aufs Handy**. Auf der Abrechnung steht dazu nichts.
+2. Bei der **ersten Abrechnung, die Tage nach dem Fristende enthält**, fragt die Integration auf dem Handy, ob es durchgehend dieselbe Tätigkeitsstätte war. Bei **Ja** gibt es für diese Tage keine Pauschale, bei **Nein** wird wie bisher abgerechnet.
+3. Bei Ja gilt die Entscheidung für die ganze Kette: Spätere Reisen werden **ohne neue Frage** gekürzt. Bei Nein fragt die Integration bei **jeder weiteren Abrechnung der Kette** wieder.
+4. Bei einer Kürzung steht die **Begründung auf der Abrechnung** (Adresse und Fristbeginn), und es entsteht ein zusätzliches PDF **Nachweis Dreimonatsfrist** mit allen Aufenthaltstagen und der Wochenübersicht. Es liegt neben der Abrechnung (und in OneDrive, wenn aktiviert); auf dem Handy öffnest du es über die Schaltfläche an der Benachrichtigung.
+5. **Korrigieren:** Die Entscheidung lässt sich nachträglich ändern, im Dashboard über das Feld *Dreimonatsfrist* der Karte *Abrechnung korrigieren* (Wie bisher / Keine Pauschale ab Fristende / Ohne Kürzung abrechnen) und dann *Abrechnung neu erzeugen*, oder über den Dienst `reisekosten.regenerate` mit `three_month_rule: apply` bzw. `skip`.
+
+**Wichtig:**
+- Die Aufenthalte werden **erst ab Einrichtung bzw. ab dem Update auf 0.17.0** aufgezeichnet. Ältere Reisen fließen nicht in eine Kette ein, eine bereits laufende Frist beginnt also für die Integration erst mit der ersten Reise nach dem Update.
+- Das Drei-Tage-Kriterium stammt aus dem BMF-Schreiben zum Reisekostenrecht für Arbeitnehmer (25.11.2020); eine eigene Regel für Selbstständige habe ich nicht gefunden. Die Frist selbst gilt nach der Rechtsprechung auch für Selbstständige (BFH III R 94/10). Die Integration wendet die strengere Zählweise an und lässt dir die Entscheidung. Bitte im Zweifel mit dem Steuerberater abstimmen.
+- Ohne Ort im Kalendertermin gibt es keinen Aufenthalt und damit keine Kette.
+
 ## Monats- und Jahresübersicht
 Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
 
@@ -168,7 +189,7 @@ cards:
 ### Abrechnung korrigieren
 <img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-abrechnung-korrigieren.png" alt="Karte Abrechnung korrigieren" width="320">
 
-Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.) Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist. Hotelkosten und Länder lassen sich über den Dienst `reisekosten.regenerate` (Felder `lodging`, `countries`) korrigieren.
+Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung`, `select.reisekosten_dreimonatsfrist` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.) Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist. Das Feld *Dreimonatsfrist* wirkt nur bei Abrechnungen, die in einer Kette liegen (siehe [Dreimonatsfrist](#dreimonatsfrist)). Hotelkosten und Länder lassen sich über den Dienst `reisekosten.regenerate` (Felder `lodging`, `countries`) korrigieren.
 
 ```yaml
 type: grid
@@ -190,6 +211,8 @@ cards:
         name: Kilometer
       - entity: switch.reisekosten_ubernachtung
         name: Übernachtung
+      - entity: select.reisekosten_dreimonatsfrist
+        name: Dreimonatsfrist
       - entity: button.reisekosten_abrechnung_neu_erzeugen
         name: Neu erzeugen
         tap_action:
@@ -245,7 +268,6 @@ content: >
 Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste ohne Terminzusage; Reihenfolge und Umfang können sich ändern. Wünsche gern als [Issue](../../issues) melden.
 
 **Als Nächstes**
-- **Dreimonatsfrist:** Hinweis und Berechnung, wenn du länger als drei Monate an derselben Tätigkeitsstätte bist.
 - **Belege zu den Hotelkosten:** Foto oder PDF der Hotelrechnung über einen OneDrive-Ordner der Reise zuordnen und an die Abrechnungs-PDF anhängen (die Beträge selbst gibt es seit 0.15.0).
 
 **Danach**
@@ -262,7 +284,7 @@ Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Hinweise
 - Keine Steuerberatung. Pauschalen und Konten bitte mit dem Steuerberater abstimmen.
-- Nicht umgesetzt: Dreimonatsfrist, Übernachtungspauschalen im Ausland, Beleg-Anhang zu den Hotelkosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
+- Nicht umgesetzt: Übernachtungspauschalen im Ausland, Beleg-Anhang zu den Hotelkosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
 
 ## Haftungsausschluss
 Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** bereitgestellt.
@@ -279,4 +301,4 @@ Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** be
 **Releases:** Ändert sich beim Merge auf `main` die `version` in `custom_components/reisekosten/manifest.json`, legt der Workflow `release.yml` automatisch das Release `v<Version>` an. Er führt vorher die Tests aus und nimmt als Beschreibung den Abschnitt `## [<Version>]` aus `CHANGELOG.md` (fehlt er, bricht der Workflow ab). Gibt es den Tag schon, passiert nichts. Über *Actions → Release → Run workflow* lässt sich ein fehlendes Release für die aktuelle Version nachträglich erzeugen.
 
 ## English summary
-Home Assistant custom integration for **German** business-trip expense statements (Reisekostenabrechnung). It watches a `person`, detects trips that exceed the minimum duration, asks for destination, purpose, mileage, overnight stays and provided meals on the phone, suggests data from your calendars, calculates meal allowances for Germany (2026 rates) and creates a PDF statement with a booking list (SKR03/SKR04), optionally copied to OneDrive. Supports self-employed, employees or both, an optional workplace zone, corrections from a dashboard, optional hotel costs per receipt (off by default, chosen during setup), and monthly or yearly summaries as PDF and CSV (buttons or service; the previous year's summary is created automatically on 1 January). Install via HACS (custom repository, category *Integration*) or manually. **Planned:** foreign-country rates, three-month rule, attaching receipts to hotel costs, own dashboard card. **Beta. The user interface is available in German and English; the README and the generated statement are in German. This is not tax advice.**
+Home Assistant custom integration for **German** business-trip expense statements (Reisekostenabrechnung). It watches a `person`, detects trips that exceed the minimum duration, asks for destination, purpose, mileage, overnight stays and provided meals on the phone, suggests data from your calendars, calculates meal allowances for Germany (2026 rates, optional foreign-country rates, three-month rule based on calendar locations) and creates a PDF statement with a booking list (SKR03/SKR04), optionally copied to OneDrive. Supports self-employed, employees or both, an optional workplace zone, corrections from a dashboard, optional hotel costs per receipt (off by default, chosen during setup), and monthly or yearly summaries as PDF and CSV (buttons or service; the previous year's summary is created automatically on 1 January). Install via HACS (custom repository, category *Integration*) or manually. **Planned:** attaching receipts to hotel costs, own dashboard card. **Beta. The user interface is available in German and English; the README and the generated statement are in German. This is not tax advice.**

@@ -42,7 +42,7 @@ ADD_TRIP_SCHEMA = vol.Schema({
 
 ANSWER_SCHEMA = vol.Schema({
     vol.Required("trip_id"): cv.string,
-    vol.Required("step"): vol.In(["name", "country", "purpose", "km", "overnight", "lodging", "meals"]),
+    vol.Required("step"): vol.In(["name", "country", "purpose", "km", "overnight", "lodging", "frist", "meals"]),
     vol.Required("text"): cv.string,
 })
 
@@ -57,6 +57,7 @@ REGENERATE_SCHEMA = vol.Schema({
     vol.Optional("lodging"): cv.string,
     vol.Optional("countries"): cv.string,
     vol.Optional("meals"): cv.string,
+    vol.Optional("three_month_rule"): vol.In(["apply", "skip"]),
 })
 EXPORT_SCHEMA = vol.Schema({
     vol.Optional("year"): vol.All(vol.Coerce(int), vol.Range(min=2000, max=2100)),
@@ -69,9 +70,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = ReisekostenManager(hass, entry)
     await manager.async_start()
     if not hass.data.setdefault(f"{DOMAIN}_view", False):       # nur einmal registrieren
-        from .pdf_view import ReisekostenExportView, ReisekostenPdfView
+        from .pdf_view import ReisekostenExportView, ReisekostenPdfView, ReisekostenProofView
 
         hass.http.register_view(ReisekostenPdfView(hass))
+        hass.http.register_view(ReisekostenProofView(hass))
         hass.http.register_view(ReisekostenExportView(hass))
         hass.data[f"{DOMAIN}_view"] = True
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager

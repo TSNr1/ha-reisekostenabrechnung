@@ -8,7 +8,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, EXPORT_VIEW_URL, PDF_VIEW_URL
+from .const import DOMAIN, EXPORT_VIEW_URL, PDF_VIEW_URL, PROOF_VIEW_URL
 from .core.summary import FILE_PATTERN
 
 
@@ -27,6 +27,29 @@ class ReisekostenPdfView(HomeAssistantView):
             if trip is None:
                 continue
             path = Path(trip.get("path") or manager._output() / trip["file"])
+            if await self.hass.async_add_executor_job(path.is_file):
+                return web.FileResponse(path, headers={
+                    "Content-Type": "application/pdf",
+                    "Content-Disposition": f'inline; filename="{path.name}"'})
+        raise web.HTTPNotFound()
+
+
+class ReisekostenProofView(HomeAssistantView):
+    """Nachweis zur Dreimonatsfrist, nur für Abrechnungen, die einen haben."""
+
+    url = PROOF_VIEW_URL
+    name = "api:reisekosten:proof"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, number: str) -> web.StreamResponse:
+        for manager in list(self.hass.data.get(DOMAIN, {}).values()):
+            trip = next((t for t in manager.data["trips"] if t["number"] == number and t.get("proof")), None)
+            if trip is None:
+                continue
+            path = Path(trip.get("path") or manager._output() / trip["file"]).parent / trip["proof"]
             if await self.hass.async_add_executor_job(path.is_file):
                 return web.FileResponse(path, headers={
                     "Content-Type": "application/pdf",

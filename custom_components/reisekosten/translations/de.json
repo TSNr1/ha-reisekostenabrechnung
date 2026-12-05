@@ -18,8 +18,12 @@
           "chart": "Kontenrahmen für die Buchungsliste",
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
+          "check_three_month_rule": "Dreimonatsfrist prüfen (Verpflegungspauschale entfällt nach drei Monaten an derselben Adresse)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
+        },
+        "data_description": {
+          "check_three_month_rule": "Wertet die Orte der Kalendertermine aus und fragt nach, wenn du länger als drei Monate an derselben Adresse warst. Die Aufenthalte werden erst ab Einrichtung bzw. ab dem Update auf Version 0.17.0 aufgezeichnet; ältere Reisen fließen nicht ein. Benötigt Kalender mit Ort."
         }
       }
     }
@@ -56,8 +60,12 @@
           "chart": "Kontenrahmen für die Buchungsliste",
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
+          "check_three_month_rule": "Dreimonatsfrist prüfen (Verpflegungspauschale entfällt nach drei Monaten an derselben Adresse)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
+        },
+        "data_description": {
+          "check_three_month_rule": "Wertet die Orte der Kalendertermine aus und fragt nach, wenn du länger als drei Monate an derselben Adresse warst. Die Aufenthalte werden erst ab Einrichtung bzw. ab dem Update auf Version 0.17.0 aufgezeichnet; ältere Reisen fließen nicht ein. Benötigt Kalender mit Ort."
         }
       },
       "rules": {
@@ -122,6 +130,12 @@
         "both": "PDF und CSV",
         "pdf": "Nur PDF",
         "csv": "Nur CSV"
+      }
+    },
+    "three_month_rule": {
+      "options": {
+        "apply": "Keine Pauschale ab Fristende",
+        "skip": "Ohne Kürzung abrechnen"
       }
     }
   },
@@ -241,6 +255,10 @@
         "meals": {
           "name": "Mahlzeiten",
           "description": "Zum Beispiel 08.01 FA, 09.01 M."
+        },
+        "three_month_rule": {
+          "name": "Dreimonatsfrist",
+          "description": "Nur bei Abrechnungen in einer Kette: Keine Pauschale ab Fristende (apply) oder ohne Kürzung abrechnen (skip). Ohne Angabe bleibt es bei der bisherigen Entscheidung."
         }
       }
     },
@@ -293,6 +311,14 @@
     "select": {
       "trip": {
         "name": "Abrechnung"
+      },
+      "field_frist": {
+        "name": "Dreimonatsfrist",
+        "state": {
+          "keep": "Wie bisher",
+          "apply": "Keine Pauschale ab Fristende",
+          "skip": "Ohne Kürzung abrechnen"
+        }
       }
     },
     "text": {

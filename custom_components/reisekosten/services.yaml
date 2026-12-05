@@ -43,7 +43,7 @@ answer:
       required: true
       selector:
         select:
-          options: [name, country, purpose, km, overnight, lodging, meals]
+          options: [name, country, purpose, km, overnight, lodging, frist, meals]
     text:
       required: true
       selector:
@@ -93,6 +93,13 @@ regenerate:
     meals:
       selector:
         text:
+    three_month_rule:
+      selector:
+        select:
+          translation_key: three_month_rule
+          options:
+            - apply
+            - skip
 list_trips:
 export_summary:
   fields:

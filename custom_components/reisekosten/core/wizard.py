@@ -10,7 +10,7 @@ from .engine import Trip, per_diem
 from .foreign import day_rates, parse_countries
 from .rules import Rules
 
-STEPS = ("activity", "name", "country", "purpose", "km", "overnight", "lodging", "meals")
+STEPS = ("activity", "name", "country", "purpose", "km", "overnight", "lodging", "frist", "meals")
 SKIP = {"", "-", "nein", "keine", "0"}
 MEAL_LETTERS = {"F": "breakfast", "M": "lunch", "A": "dinner"}
 
@@ -32,6 +32,12 @@ class Pending:
     note: str = ""
     away_minutes: int | None = None      # Summe mehrerer Abwesenheiten am selben Tag
     activity: str | None = "self"        # "self" (selbstständig) | "employee" (angestellt); None = noch fragen
+    # Dreimonatsfrist: Aufenthalte je Tag {ISO-Tag: {Adress-Schlüssel: Adresse}} aus dem Kalender (None = noch nicht
+    # gelesen), Ketten mit Tagen nach Fristende (siehe core.chain.chains_for_trip) und die Entscheidung dazu
+    # (None = noch offen, True = keine Pauschale ab Fristende, False = ohne Kürzung abrechnen).
+    stays: dict[str, dict[str, str]] | None = None
+    chains: list[dict] = field(default_factory=list)
+    frist: bool | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -44,6 +50,7 @@ class Pending:
             "lodging": None if self.lodging is None else str(self.lodging), "lodging_note": self.lodging_note,
             "countries": self.countries,
             "note": self.note, "away_minutes": self.away_minutes, "activity": self.activity,
+            "stays": self.stays, "chains": self.chains, "frist": self.frist,
         }
 
     @classmethod
@@ -63,6 +70,7 @@ class Pending:
             countries=data.get("countries"),
             note=data.get("note", ""), away_minutes=data.get("away_minutes"),
             activity=data.get("activity", "self"),
+            stays=data.get("stays"), chains=data.get("chains") or [], frist=data.get("frist"),
         )
 
 
@@ -70,12 +78,28 @@ def crosses_midnight(p: Pending) -> bool:
     return p.start.date() != p.end.date()
 
 
+def frist_days(p: Pending) -> frozenset[date]:
+    """Tage ohne Verpflegungspauschale wegen Dreimonatsfrist (nur wenn so entschieden)."""
+    if not p.frist:
+        return frozenset()
+    return frozenset(date.fromisoformat(d) for c in p.chains for d in c["over"])
+
+
+def frist_note(p: Pending) -> str:
+    """Begründung für die Abrechnung: Adresse und Beginn der Kette."""
+    if not p.frist:
+        return ""
+    return "; ".join(f"{c['label']}, seit {date.fromisoformat(c['start']):%d.%m.%Y} (Nachweis liegt bei)"
+                     for c in p.chains)
+
+
 def to_trip(p: Pending) -> Trip:
     km = {"car": p.km_car} if p.km_car and p.km_car > 0 else {}
     away = timedelta(minutes=p.away_minutes) if p.away_minutes is not None and not crosses_midnight(p) else None
     return Trip(p.start, p.end, overnight=bool(p.overnight), meals=p.meals or {}, km=km, away=away,
                 lodging=p.lodging or Decimal(0), lodging_note=p.lodging_note,
-                day_rates=day_rates(p.countries, p.start, p.end, p.end.year) if p.countries else {})
+                day_rates=day_rates(p.countries, p.start, p.end, p.end.year) if p.countries else {},
+                frist_days=frist_days(p), frist_note=frist_note(p))
 
 
 def qualifies(start: datetime, end: datetime, rules: Rules) -> bool:
@@ -114,6 +138,8 @@ def next_step(p: Pending, rules: Rules, ask_lodging: bool = False, ask_foreign: 
         if ask_lodging and p.overnight:
             return "lodging"
         p.lodging = Decimal(0)           # keine Übernachtung oder Hotelkosten werden nicht erfasst
+    if p.chains and p.frist is None:
+        return "frist"                   # Tätigkeitsstätte länger als drei Monate: Kürzung bestätigen lassen
     if p.meals is None:
         if per_diem(to_trip(p), rules):
             return "meals"
@@ -214,6 +240,8 @@ def apply_answer(p: Pending, step: str, text: str) -> None:
         p.overnight = text.lower() in ("yes", "ja", "j", "true")
     elif step == "lodging":
         p.lodging, p.lodging_note = parse_lodging(text)
+    elif step == "frist":
+        p.frist = text.lower() in ("yes", "ja", "j", "true")
     elif step == "meals":
         p.meals = parse_meals(text, p.start, p.end)
     else:

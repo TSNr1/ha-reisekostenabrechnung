@@ -794,5 +794,147 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Summe;;;;;;28,00;0;0,00;100,00;128,00;", text)
 
 
+    # ------------------------------------------------------------------ Dreimonatsfrist
+    ADDRESS = "Kurszentrum, Hauptstr. 1, 70734 Fellbach"
+
+    def frist_setup(self, **options):
+        self.m.entry = types.SimpleNamespace(data=Entry.data, options={"calendars": ["calendar.work"], **options})
+
+    async def week_trip(self, week):
+        """Mittwoch bis Freitag der Woche `week` (0 = 4. März 2026) im Kurszentrum, laut Kalender."""
+        start = datetime(2026, 3, 4, 7, 0, tzinfo=BERLIN) + timedelta(weeks=week)
+        end = start.replace(hour=18) + timedelta(days=2)
+        self.hass.calendar_response = {"calendar.work": {"events": [
+            {"start": start.date().isoformat(), "end": (end.date() + timedelta(days=1)).isoformat(),
+             "summary": "Kurs", "location": self.ADDRESS}]}}
+        p = mgr.Pending(id=start.strftime("%Y%m%d%H%M"), start=start, end=end, name="Fellbach", purpose="Kurs",
+                        activity="self", km_car=Decimal(0), overnight=True, meals={})
+        await self.m.async_add_trip(p)
+        return p
+
+    def frist_notes(self):
+        return [c[2] for c in self.notes() if c[2]["title"] == "Reisekosten: Dreimonatsfrist"]
+
+    async def trips_until_deadline(self):
+        for week in range(13):                                   # 4. März bis 29. Mai: Frist läuft bis 3. Juni
+            await self.week_trip(week)
+        self.assertEqual(len(self.m.data["trips"]), 13)
+        self.assertEqual(self.m.data["pending"], {})
+
+    async def test_chain_asks_after_three_months_and_yes_cuts_with_proof(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        self.assertEqual(len(self.frist_notes()), 1)                                       # Vorwarnung, nur einmal
+        self.assertIn("Fellbach", self.frist_notes()[0]["message"])
+        self.assertTrue(all(t["total"] == "56.00" and not t.get("proof") for t in self.m.data["trips"]))
+        await self.week_trip(13)                                                           # 3. bis 5. Juni
+        note = self.last_notify()
+        self.assertEqual(note["title"], "Reisekosten: Dreimonatsfrist")
+        self.assertIn("seit 04.03.2026", note["message"])
+        self.assertIn("ab 04.06.2026", note["message"])
+        self.assertEqual([a["title"] for a in note["data"]["actions"]], ["Ja", "Nein"])
+        self.assertEqual(len(self.m.data["trips"]), 13)                                    # wartet auf die Antwort
+        self.assertTrue(await self.answer("frist", "yes"))
+        trip = self.m.data["trips"][-1]
+        self.assertEqual(trip["total"], "14")                                              # nur der Anreisetag 3. Juni
+        proof = Path(trip["path"]).parent / trip["proof"]
+        self.assertTrue(proof.is_file())
+        self.assertEqual(len(self.m.data["chain_yes"]), 1)
+        final = self.last_notify()
+        result = await self.m.async_export(2026, 6, ("csv",))                              # Übersicht mit gekürzter Reise
+        text = Path(self.tmp, "reisekosten", result["files"][0]).read_text(encoding="utf-8-sig")
+        self.assertIn(trip["number"], text)
+        self.assertIn("14,00", text)
+        self.assertEqual(final["data"]["actions"][0]["title"], "Nachweis Dreimonatsfrist")
+        self.assertIn("Mit Nachweis", final["message"])
+        await self.week_trip(14)                                                           # gleiche Kette: ohne Frage
+        self.assertEqual(self.m.data["pending"], {})
+        self.assertEqual(self.m.data["trips"][-1]["total"], "0")
+        self.assertTrue(self.m.data["trips"][-1]["proof"])
+
+    async def test_no_keeps_full_amount_and_asks_again_next_time(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        await self.week_trip(13)
+        await self.answer("frist", "no")
+        trip = self.m.data["trips"][-1]
+        self.assertEqual(trip["total"], "56.00")
+        self.assertFalse(trip.get("proof"))
+        self.assertEqual(self.m.data.get("chain_yes") or [], [])
+        await self.week_trip(14)
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Dreimonatsfrist")      # fragt bei jeder Abrechnung wieder
+        self.assertEqual(len(self.m.data["trips"]), 14)
+
+    async def test_gap_of_four_weeks_starts_a_new_chain(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        await self.week_trip(18)                                                           # 5 Wochen Pause: neue Kette
+        self.assertEqual(self.m.data["pending"], {})
+        self.assertEqual(self.m.data["trips"][-1]["total"], "56.00")
+
+    async def test_regenerate_can_change_the_decision(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        await self.week_trip(13)
+        await self.answer("frist", "yes")
+        number = self.m.data["trips"][-1]["number"]
+        proof = Path(self.m.data["trips"][-1]["path"]).parent / self.m.data["trips"][-1]["proof"]
+        await self.m.async_regenerate(number, {"three_month_rule": "skip"})
+        self.assertEqual(self.m.data["trips"][-1]["total"], "56.00")
+        self.assertFalse(self.m.data["trips"][-1]["proof"])
+        self.assertFalse(proof.exists())
+        self.assertEqual(self.m.data["chain_yes"], [])
+        await self.m.async_regenerate(number, {"three_month_rule": "apply"})
+        self.assertEqual(self.m.data["trips"][-1]["total"], "14")
+        self.assertTrue(proof.is_file())
+        with self.assertRaises(ValueError):
+            await self.m.async_regenerate(self.m.data["trips"][0]["number"], {"three_month_rule": "apply"})
+
+    async def test_dashboard_field_applies_decision_to_selected_trip(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        await self.week_trip(13)
+        await self.answer("frist", "no")
+        self.m.ui_select(self.m.data["trips"][-1]["number"])
+        self.assertEqual(self.m.ui["frist"], "keep")
+        self.m.ui_set("frist", "apply")
+        await self.m.async_apply_ui()
+        self.assertEqual(self.m.data["trips"][-1]["total"], "14")
+        self.assertEqual(self.m.ui["frist"], "keep")
+
+    async def test_rule_can_be_switched_off(self):
+        self.frist_setup(check_three_month_rule=False)
+        await self.trips_until_deadline()
+        await self.week_trip(13)
+        self.assertEqual(self.m.data["pending"], {})
+        self.assertEqual(self.m.data["trips"][-1]["total"], "56.00")
+        self.assertEqual(self.frist_notes(), [])
+
+    async def test_own_company_address_is_never_a_work_place(self):
+        self.frist_setup()
+        self.ADDRESS = "Musterstraße 1, 12345 Musterstadt"                                 # = Firmenadresse aus Entry.data
+        for week in range(14):
+            await self.week_trip(week)
+        self.assertEqual(self.m.data["pending"], {})
+        self.assertEqual(self.frist_notes(), [])
+
+    async def test_without_calendar_there_is_no_chain(self):
+        await self.week_trip(0)
+        self.assertIsNone(self.m.data["trips"][-1]["data"]["stays"])
+        self.assertEqual(self.m.data["trips"][-1]["data"]["chains"], [])
+
+    async def test_cut_days_are_explained_on_the_statement(self):
+        self.frist_setup()
+        await self.trips_until_deadline()
+        await self.week_trip(13)
+        await self.answer("frist", "yes")
+        st = mgr.build_statement(mgr.to_trip(mgr.Pending.from_dict(self.m.data["trips"][-1]["data"])),
+                                 self.m._meta(mgr.Pending.from_dict(self.m.data["trips"][-1]["data"]), "x"),
+                                 self.m.rules(2026))
+        reason = next(l.sub for l in st.lines if "keine Pauschale" in l.text)
+        self.assertIn("Dreimonatsfrist", reason)
+        self.assertIn("seit 04.03.2026", reason)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

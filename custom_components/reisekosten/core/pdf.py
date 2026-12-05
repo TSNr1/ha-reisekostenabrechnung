@@ -241,3 +241,79 @@ def render_summary_pdf(summary, path: str | Path) -> Path:
                                ParagraphStyle("note", parent=SMALL, textColor=colors.HexColor("#555555"))))
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return path
+
+
+WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+
+def render_proof_pdf(path: str | Path, *, company: str, person: str, number: str, trip_start, trip_end,
+                     chains: list[dict], confirmed: str) -> Path:
+    """Nachweis zur Dreimonatsfrist: je Tätigkeitsstätte Beginn, Fristende, Wochenübersicht und alle Aufenthaltstage."""
+    from datetime import date
+    from xml.sax.saxutils import escape
+
+    from reportlab.platypus import SimpleDocTemplate, Spacer
+
+    from .chain import week_counts
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def footer(c: canvas.Canvas, doc) -> None:
+        c.saveState()
+        c.setFont("Helvetica", 8)
+        c.drawString(20 * mm, 9 * mm, f"Nachweis Dreimonatsfrist zur Abrechnung {number}")
+        c.drawCentredString(W / 2, 9 * mm, f"Seite {doc.page}")
+        c.drawRightString(W - 20 * mm, 9 * mm, "Erstellt mit Home Assistant")
+        c.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm,
+                            bottomMargin=18 * mm, title=f"Nachweis Dreimonatsfrist {number}", author=person)
+    head = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=17, leading=21)
+    h2 = ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=11, leading=14, spaceBefore=4)
+    gray = ParagraphStyle("gray", parent=BODY, textColor=colors.HexColor("#444444"))
+    story = [Paragraph("Nachweis Dreimonatsfrist", head),
+             Paragraph(escape(" · ".join(x for x in (person, company) if x)), BODY),
+             Paragraph(f"Zur Abrechnung Nr. {escape(number)} (Reise {trip_start:%d.%m.%Y} - {trip_end:%d.%m.%Y})", BODY),
+             Spacer(1, 4 * mm),
+             Paragraph("Die Verpflegungspauschale ist bei einer längerfristigen Tätigkeit an derselben Tätigkeitsstätte "
+                       "auf die ersten drei Monate begrenzt (§ 9 Abs. 4a Satz 6 EStG). "
+                       "Eine Unterbrechung von mindestens vier Wochen lässt die Frist neu beginnen (Satz 7). Die Aufenthalte wurden aus den Orten der Kalendertermine ermittelt. Eine Kette beginnt, "
+                       "sobald innerhalb von sieben Tagen mindestens drei Tage an derselben Adresse liegen.", gray),
+             Spacer(1, 4 * mm)]
+    table_style = [
+        ("FONT", (0, 0), (-1, -1), "Helvetica", 8.5),
+        ("BACKGROUND", (0, 0), (-1, 0), GRAY),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#555555")),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]
+    for c in chains:
+        start, deadline = date.fromisoformat(c["start"]), date.fromisoformat(c["deadline"])
+        days = [date.fromisoformat(d) for d in c["days"]]
+        over = {date.fromisoformat(d) for d in c["over"]}
+        story.append(Paragraph(f"Tätigkeitsstätte: {escape(c['label'])}", h2))
+        facts = [["Beginn der Frist", f"{start:%d.%m.%Y}"],
+                 ["Fristende (letzter Tag mit Pauschale)", f"{deadline:%d.%m.%Y}"],
+                 ["Aufenthaltstage seit Beginn bis Reiseende", str(len(days))],
+                 ["Tage ohne Pauschale in dieser Abrechnung",
+                  ", ".join(f"{d:%d.%m.}" for d in sorted(over)) or "-"]]
+        ft = Table([[Paragraph(escape(a), SMALL), Paragraph(escape(b), SMALL)] for a, b in facts],
+                   colWidths=[70 * mm, 100 * mm], hAlign="LEFT")
+        ft.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
+                                ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
+        story += [ft, Spacer(1, 3 * mm), Paragraph("Aufenthaltstage je Kalenderwoche", h2)]
+        weeks = [["Jahr", "KW", "Tage"]] + [[str(y), str(w), str(n)] for y, w, n in week_counts(days)]
+        wt = Table(weeks, colWidths=[20 * mm, 20 * mm, 20 * mm], repeatRows=1, hAlign="LEFT")
+        wt.setStyle(TableStyle(table_style + [("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+        story += [wt, Spacer(1, 3 * mm), Paragraph("Alle Aufenthaltstage", h2)]
+        rows = [["Datum", "Tag", "Verpflegungspauschale"]] + [
+            [f"{d:%d.%m.%Y}", WEEKDAYS[d.weekday()],
+             "keine (Frist abgelaufen)" if d > deadline else "innerhalb der Frist"] for d in sorted(days)]
+        dt = Table(rows, colWidths=[28 * mm, 14 * mm, 60 * mm], repeatRows=1, hAlign="LEFT")
+        extra = [("BACKGROUND", (0, i + 1), (-1, i + 1), LIGHT) for i, d in enumerate(sorted(days)) if d in over]
+        dt.setStyle(TableStyle(table_style + extra))
+        story += [dt, Spacer(1, 6 * mm)]
+    story.append(Paragraph(escape(confirmed), gray))
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return path

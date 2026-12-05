@@ -12,7 +12,7 @@ from homeassistant.helpers import selector
 
 from .core.foreign import geo_entity_ids
 from .const import (
-    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_GEO_SENSOR, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
+    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_CHECK_FRIST, CONF_GEO_SENSOR, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
     CHART_OPTIONS, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER, CONF_WORK_ZONE, EMPLOYMENT_OPTIONS,
     CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE, DEFAULT_ZONE, DOMAIN,
     OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE,
@@ -98,6 +98,7 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
                 mode=selector.SelectSelectorMode.DROPDOWN)),
         vol.Required(CONF_ASK_HOTEL, default=bool(cur.get(CONF_ASK_HOTEL, False))): selector.BooleanSelector(),
         vol.Required(CONF_ASK_FOREIGN, default=bool(cur.get(CONF_ASK_FOREIGN, False))): selector.BooleanSelector(),
+        vol.Required(CONF_CHECK_FRIST, default=bool(cur.get(CONF_CHECK_FRIST, True))): selector.BooleanSelector(),
         vol.Optional(CONF_GEO_SENSOR, description={"suggested_value": cur.get(CONF_GEO_SENSOR)}):
             _geo_selector(hass, cur.get(CONF_GEO_SENSOR)),
         vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
