@@ -4,7 +4,7 @@ import sys
 import tempfile
 import types
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -513,3 +513,47 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+    async def _tick_at(self, when):
+        mgr.dt_util.now = lambda: when
+        await self.m._remind_tick()
+
+    def reminders(self):
+        return [c[2] for c in self.notes() if c[2]["title"].startswith("Erinnerung")]
+
+    async def test_reminders_three_short_then_daily_until_answered(self):
+        await self.go((7, 0), (18, 30))
+        t0 = datetime(2026, 3, 2, 19, 0, tzinfo=BERLIN)            # Zeitpunkt der Frage
+        self.m._asked[next(iter(self.m.data["pending"]))]["last"] = t0
+        await self._tick_at(t0 + timedelta(hours=2, minutes=55))
+        self.assertEqual(self.reminders(), [])                      # noch zu früh
+        times = [t0 + timedelta(hours=3), t0 + timedelta(hours=6), t0 + timedelta(hours=9)]
+        for n, when in enumerate(times, 1):
+            await self._tick_at(when)
+            self.assertEqual(len(self.reminders()), n)
+        await self._tick_at(times[-1] + timedelta(hours=23, minutes=55))
+        self.assertEqual(len(self.reminders()), 3)                  # danach erst nach 24 Stunden
+        await self._tick_at(times[-1] + timedelta(hours=24))
+        self.assertEqual(len(self.reminders()), 4)
+        last = self.reminders()[-1]
+        self.assertIn("Wohin ging die Reise", last["message"])
+        self.assertEqual(last["data"]["tag"], f"rk_{next(iter(self.m.data['pending']))}")
+
+    async def test_reminders_stop_after_answer_and_can_be_disabled(self):
+        await self.go((7, 0), (18, 30))
+        pid = next(iter(self.m.data["pending"]))
+        t0 = datetime(2026, 3, 2, 19, 0, tzinfo=BERLIN)
+        self.m._asked[pid]["last"] = t0
+        await self.answer("name", "A")                              # neue Frage startet den Zeitraum neu
+        self.assertEqual(self.m._asked[pid]["sent"], 0)
+        await self._tick_at(t0 + timedelta(hours=1))
+        self.assertEqual(self.reminders(), [])
+        await self.finish()
+        await self._tick_at(t0 + timedelta(days=3))
+        self.assertEqual(self.reminders(), [])
+        self.assertEqual(self.m._asked, {})
+        self.m.entry = types.SimpleNamespace(data=Entry.data, options={"reminder_hours": 0})
+        await self.go((7, 0), (18, 30), d=3)
+        await self._tick_at(datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN))
+        self.assertEqual(self.reminders(), [])
+

@@ -20,6 +20,8 @@ from .const import (
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
     CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY,
     STORAGE_VERSION,
+    DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
+    OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
 )
 from .core.calendar_match import pick_event
 from .core.engine import Accounts, Meta, build_statement, fmt_money
@@ -51,6 +53,8 @@ class ReisekostenManager:
         self.ui: dict[str, Any] = {"selected": None, "name": "", "purpose": "", "km": 0.0,
                                    "overnight": False, "meals": ""}
         self._arrival_timer = None
+        self._reminder_timer = None
+        self._asked: dict[str, dict[str, Any]] = {}   # offene Reise -> {"sent": Anzahl Erinnerungen, "last": Zeitpunkt}
         self._lock = asyncio.Lock()
 
     # ------------------------------------------------------------------ Konfiguration
@@ -104,9 +108,13 @@ class ReisekostenManager:
         async with self._lock:
             for raw in list(self.data["pending"].values()):
                 await self._advance(Pending.from_dict(raw))
+        self._reminder_timer = async_call_later(self.hass, REMINDER_CHECK_SECONDS, self._remind_tick)
 
     @callback
     def async_stop(self) -> None:
+        if self._reminder_timer:
+            self._reminder_timer()
+            self._reminder_timer = None
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -416,8 +424,46 @@ class ReisekostenManager:
                 "Gestellte Mahlzeiten? Beispiel: 08.01 FA, 09.01 M (F=Frühstück, M=Mittag, A=Abend). Wurden keine gestellt: „Keine“ tippen.",
                 True)
 
-    async def _ask(self, p: Pending, step: str, error: str | None = None) -> None:
+    def _reminder_delay(self, sent: int) -> timedelta | None:
+        """Abstand bis zur nächsten Erinnerung; None = keine weitere Erinnerung."""
+        c = self.cfg
+        short = float(c.get(OPT_REMINDER_HOURS, DEFAULT_REMINDER_HOURS) or 0)
+        if short <= 0:
+            return None
+        if sent < int(c.get(OPT_REMINDER_COUNT, DEFAULT_REMINDER_COUNT) or 0):
+            return timedelta(hours=short)
+        later = float(c.get(OPT_REMINDER_LATER_HOURS, DEFAULT_REMINDER_LATER_HOURS) or 0)
+        return timedelta(hours=later) if later > 0 else None
+
+    async def _remind_tick(self, _now=None) -> None:
+        """Stellt unbeantwortete Fragen erneut (3-mal kurz hintereinander, danach seltener)."""
+        self._reminder_timer = async_call_later(self.hass, REMINDER_CHECK_SECONDS, self._remind_tick)
+        now = dt_util.now()
+        async with self._lock:
+            for pid in list(self._asked):
+                raw = self.data["pending"].get(pid)
+                if raw is None:
+                    del self._asked[pid]
+                    continue
+                info = self._asked[pid]
+                delay = self._reminder_delay(info["sent"])
+                if delay is None or now - info["last"] < delay:
+                    continue
+                p = Pending.from_dict(raw)
+                step = next_step(p, self.rules(p.end.year))
+                if step is not None:
+                    await self._ask(p, step, reminder=True)
+
+    async def _ask(self, p: Pending, step: str, error: str | None = None, reminder: bool = False) -> None:
         title, message, text_input = self._question(p, step)
+        if reminder:
+            info = self._asked.setdefault(p.id, {"sent": 0})
+            info["sent"] += 1
+            info["last"] = dt_util.now()
+            title = f"Erinnerung: {title}"
+            message = f"Noch offen seit {p.end:%d.%m. %H:%M} (Erinnerung {info['sent']}).\n{message}"
+        else:
+            self._asked[p.id] = {"sent": 0, "last": dt_util.now()}
         if error:
             message = f"{error}\n{message}"
         if text_input:

@@ -27,6 +27,13 @@ ACCOUNT_TABLE = {
 OPT_RULES = "rules"
 OPT_ACCOUNTS = "accounts"
 OPT_UPLOAD_ONEDRIVE = "upload_onedrive"
+OPT_REMINDER_HOURS = "reminder_hours"             # Abstand der ersten Erinnerungen (0 = keine Erinnerung)
+OPT_REMINDER_COUNT = "reminder_count"             # so viele Erinnerungen im kurzen Abstand
+OPT_REMINDER_LATER_HOURS = "reminder_later_hours"  # danach dieser Abstand, bis die Frage beantwortet ist (0 = Schluss)
+DEFAULT_REMINDER_HOURS = 3
+DEFAULT_REMINDER_COUNT = 3
+DEFAULT_REMINDER_LATER_HOURS = 24
+REMINDER_CHECK_SECONDS = 300                      # so oft wird auf fällige Erinnerungen geprüft
 ONEDRIVE_FOLDER = "Reisekosten"        # Unterordner im App-Ordner von OneDrive
 OPT_OUTPUT_DIR = "output_dir"       # leer = <config>/www/reisekosten
 ACC_PER_DIEM = "account_per_diem"

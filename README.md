@@ -70,8 +70,11 @@ Bei „Eigene Konten“ gelten die Konten aus *Rechtliche Vorgaben und Konten* f
 
 **Kilometer-Vorschlag:** Mit einem Kilometerzähler-Sensor (Gesamtkilometerstand, in km oder Meilen) merkt sich die Integration den Stand bei der Abfahrt und bei der Ankunft und schlägt die Differenz bei der Kilometer-Frage vor (nur wenn die Kilometer-Abrechnung aktiv ist). Bei mehreren Abwesenheiten, die zu einer Reise zusammengefasst werden, gilt die zuletzt gemessene Strecke.
 
+## Erinnerung an offene Fragen
+Wird eine Rückfrage nicht beantwortet, erinnert die Integration daran: standardmäßig **3-mal im Abstand von 3 Stunden**, danach **alle 24 Stunden**, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung (gleicher Tag) und nennt, seit wann die Reise offen ist. Sobald du eine Frage beantwortest und die nächste kommt, beginnt der Zeitraum neu. Abstand, Anzahl und der spätere Abstand lassen sich unter *Optionen → Grunddaten* ändern; **0 Stunden schaltet die Erinnerung aus**, und 0 beim späteren Abstand beendet sie nach den kurzen Erinnerungen. Nach einem Neustart von Home Assistant zählt der Ablauf wieder von vorn.
+
 ## Einstellungen
-Optionen → *Grunddaten* (Person, Zone, Tätigkeit, Arbeitsstätte, Kontenrahmen, Kilometerzähler, Handy, Name/Firma/Adresse, Kalender, Speicherort, OneDrive) und *Rechtliche Vorgaben und Konten*. Ein Gerätewechsel ist dort ohne Neueinrichtung möglich.
+Optionen → *Grunddaten* (Person, Zone, Tätigkeit, Arbeitsstätte, Kontenrahmen, Kilometerzähler, Handy, Name/Firma/Adresse, Kalender, Speicherort, OneDrive, Erinnerung) und *Rechtliche Vorgaben und Konten*. Ein Gerätewechsel ist dort ohne Neueinrichtung möglich.
 
 ## Entitäten fürs Dashboard
 Die Integration legt ein Gerät „Reisekosten“ mit diesen Entitäten an (die IDs hängen von der Sprache ab, hier die deutschen):

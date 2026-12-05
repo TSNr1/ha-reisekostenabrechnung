@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.13.0]
+### Neu
+- **Erinnerung an offene Fragen.** Bisher kam jede Rückfrage nur einmal aufs Handy; wurde sie übersehen, blieb die Reise unbegrenzt offen. Jetzt erinnert die Integration standardmäßig 3-mal im Abstand von 3 Stunden und danach alle 24 Stunden, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung und nennt, seit wann die Reise offen ist. Nach jeder Antwort beginnt der Zeitraum für die nächste Frage neu.
+- In *Optionen → Grunddaten* gibt es dafür drei Felder: Abstand in Stunden, Anzahl der Erinnerungen im kurzen Abstand und der spätere Abstand. **0 Stunden** schaltet die Erinnerung aus.
+### Hinweise
+- Nach einem Neustart von Home Assistant beginnt der Ablauf für offene Reisen wieder von vorn. Nach dem Update Home Assistant neu starten.
+
 ## [0.12.1]
 ### Behoben
 - **Warnung im Home-Assistant-Log:** Die stündliche Aktualisierung der Sensoren (für Monats- und Jahreswechsel) lief in einem fremden Thread und löste die Meldung „calls async_write_ha_state from a thread other than the event loop“ aus. Sie läuft jetzt korrekt im Event-Loop. Abrechnungen und Beträge waren davon nicht betroffen.
