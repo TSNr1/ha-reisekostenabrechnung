@@ -2,6 +2,10 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.2]
+### Geändert
+- Die Auswahl des Standort-Sensors in den Optionen zeigt nur noch Sensoren, die einen Ländercode liefern (z. B. *Geocoded Location* der Companion-App), statt aller Sensoren. Findet die Integration keinen, werden alle Sensoren der Companion-App angeboten. Eine bereits gewählte Entität bleibt immer wählbar.
+
 ## [0.16.1]
 ### Behoben
 - **Ländervorschlag vom Standort funktionierte praktisch nie.** Der Standort-Sensor wurde erst bei der Rückkehr in die Home-Zone gelesen und meldete dann Deutschland. Jetzt beobachtet die Integration den Sensor, solange du unterwegs bist, und merkt sich je Kalendertag das letzte Land. Bei der Länderfrage kommt ein fertiger Vorschlag mit Datum, z. B. `02.03. Deutschland, 03.03. Österreich`, den du mit einem Tipp übernimmst.

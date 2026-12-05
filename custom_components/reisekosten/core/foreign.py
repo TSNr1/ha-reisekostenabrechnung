@@ -326,3 +326,16 @@ def country_from_iso(code: str | None, year: int) -> str | None:
         if info.get("iso") == code:
             return name
     return OTHER
+
+
+def geo_entity_ids(states, keep: str | None = None) -> list[str]:
+    """Sensoren, die einen ISO-Ländercode liefern (Companion-App „Geocoded Location“), für die Auswahl in den Optionen.
+
+    `states` sind Zustände mit entity_id und attributes; `keep` ist die bereits gewählte Entität (bleibt immer wählbar).
+    """
+    found = {s.entity_id for s in states
+             if s.entity_id.startswith("sensor.") and ((s.attributes or {}).get("iso_country_code")
+                                                       or (s.attributes or {}).get("country_code"))}
+    if keep:
+        found.add(keep)
+    return sorted(found)

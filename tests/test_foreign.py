@@ -67,6 +67,22 @@ class Lookup(unittest.TestCase):
         self.assertEqual(foreign.country_from_iso("DE", 2026), foreign.INLAND)
 
 
+class GeoSelector(unittest.TestCase):
+    class S:
+        def __init__(self, entity_id, attributes):
+            self.entity_id, self.attributes = entity_id, attributes
+
+    def test_only_sensors_with_country_code(self):
+        states = [self.S("sensor.a_geocoded_location", {"iso_country_code": "DE"}),
+                  self.S("sensor.battery", {"unit_of_measurement": "%"}),
+                  self.S("light.x", {"iso_country_code": "DE"}),
+                  self.S("sensor.b", {"country_code": "AT"})]
+        self.assertEqual(foreign.geo_entity_ids(states), ["sensor.a_geocoded_location", "sensor.b"])
+
+    def test_current_choice_stays_selectable(self):
+        self.assertEqual(foreign.geo_entity_ids([], "sensor.old"), ["sensor.old"])
+
+
 class Parse(unittest.TestCase):
     def parse(self, text):
         return foreign.parse_countries(text, dt(4, 7), dt(8, 18), 2026)

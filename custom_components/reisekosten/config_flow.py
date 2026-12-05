@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .core.foreign import geo_entity_ids
 from .const import (
     ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_GEO_SENSOR, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
     CHART_OPTIONS, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER, CONF_WORK_ZONE, EMPLOYMENT_OPTIONS,
@@ -67,6 +68,14 @@ class ReisekostenConfigFlow(ConfigFlow, domain=DOMAIN):
         return ReisekostenOptionsFlow()
 
 
+def _geo_selector(hass, current: str | None) -> selector.EntitySelector:
+    """Nur Sensoren mit Ländercode vorschlagen (Geocoded Location); ohne Treffer alle Sensoren der Companion-App."""
+    ids = geo_entity_ids(hass.states.async_all("sensor"), current)
+    if ids:
+        return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", include_entities=ids))
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", integration="mobile_app"))
+
+
 def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schema:
     """Grunddaten: Person, Zone, Handy, Name/Firma/Adresse, Kalender (+ Speicherort in den Optionen)."""
     notify = _notify_services(hass)
@@ -90,7 +99,7 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
         vol.Required(CONF_ASK_HOTEL, default=bool(cur.get(CONF_ASK_HOTEL, False))): selector.BooleanSelector(),
         vol.Required(CONF_ASK_FOREIGN, default=bool(cur.get(CONF_ASK_FOREIGN, False))): selector.BooleanSelector(),
         vol.Optional(CONF_GEO_SENSOR, description={"suggested_value": cur.get(CONF_GEO_SENSOR)}):
-            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            _geo_selector(hass, cur.get(CONF_GEO_SENSOR)),
         vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         vol.Required(CONF_NOTIFY, **_d(cur, CONF_NOTIFY)): selector.SelectSelector(
