@@ -185,5 +185,7 @@ Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** be
 ## Entwicklung
 `python3 -m unittest discover -s tests` · `python3 demo.py` erzeugt eine Beispiel-PDF.
 
+**Releases:** Ändert sich beim Merge auf `main` die `version` in `custom_components/reisekosten/manifest.json`, legt der Workflow `release.yml` automatisch das Release `v<Version>` an. Er führt vorher die Tests aus und nimmt als Beschreibung den Abschnitt `## [<Version>]` aus `CHANGELOG.md` (fehlt er, bricht der Workflow ab). Gibt es den Tag schon, passiert nichts. Über *Actions → Release → Run workflow* lässt sich ein fehlendes Release für die aktuelle Version nachträglich erzeugen.
+
 ## English summary
 Home Assistant custom integration for **German** business-trip expense statements (Reisekostenabrechnung). It watches a `person`, detects trips that exceed the minimum duration, asks for destination, purpose, mileage, overnight stays and provided meals on the phone, suggests data from your calendars, calculates meal allowances for Germany (2026 rates) and creates a PDF statement with a booking list (SKR03/SKR04), optionally copied to OneDrive. Supports self-employed, employees or both, an optional workplace zone, and corrections from a dashboard. Install via HACS (custom repository, category *Integration*) or manually. **Planned:** foreign-country rates, three-month rule, hotel costs with receipts, own dashboard card, exports. **Beta. The user interface is available in German and English; the README and the generated statement are in German. This is not tax advice.**
