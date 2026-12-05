@@ -18,8 +18,12 @@
           "chart": "Chart of accounts for the booking list",
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
+          "check_three_month_rule": "Check the three-month rule (no meal allowance after three months at the same address)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
+        },
+        "data_description": {
+          "check_three_month_rule": "Reads the locations of calendar events and asks when you were at the same address for more than three months. Stays are recorded only from setup or from the update to version 0.17.0; older trips are not included. Needs calendars with locations."
         }
       }
     }
@@ -56,8 +60,12 @@
           "chart": "Chart of accounts for the booking list",
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
+          "check_three_month_rule": "Check the three-month rule (no meal allowance after three months at the same address)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
+        },
+        "data_description": {
+          "check_three_month_rule": "Reads the locations of calendar events and asks when you were at the same address for more than three months. Stays are recorded only from setup or from the update to version 0.17.0; older trips are not included. Needs calendars with locations."
         }
       },
       "rules": {
@@ -122,6 +130,12 @@
         "both": "PDF and CSV",
         "pdf": "PDF only",
         "csv": "CSV only"
+      }
+    },
+    "three_month_rule": {
+      "options": {
+        "apply": "No allowance after the deadline",
+        "skip": "Settle without reduction"
       }
     }
   },
@@ -241,6 +255,10 @@
         "meals": {
           "name": "Meals",
           "description": "For example 08.01 FA, 09.01 M."
+        },
+        "three_month_rule": {
+          "name": "Three-month rule",
+          "description": "Only for statements in a chain: no allowance after the deadline (apply) or settle without reduction (skip). Left empty, the earlier decision stays."
         }
       }
     },
@@ -293,6 +311,14 @@
     "select": {
       "trip": {
         "name": "Statement"
+      },
+      "field_frist": {
+        "name": "Three-month rule",
+        "state": {
+          "keep": "As before",
+          "apply": "No allowance after the deadline",
+          "skip": "Settle without reduction"
+        }
       }
     },
     "text": {

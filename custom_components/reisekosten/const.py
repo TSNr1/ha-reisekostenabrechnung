@@ -19,6 +19,7 @@ CHART_OPTIONS = ("skr03", "skr04", "custom")
 ACTIVITY_SELF, ACTIVITY_EMPLOYEE = "self", "employee"
 CONF_ASK_FOREIGN = "ask_foreign_trips"           # nach dem Land fragen (Auslandsreisen)
 CONF_GEO_SENSOR = "geo_sensor"                # Standort-Sensor (Companion-App „Geocoded Location“) für Ländervorschläge
+CONF_CHECK_FRIST = "check_three_month_rule"   # Dreimonatsfrist prüfen (Standard: an)
 CONF_ASK_HOTEL = "ask_hotel_costs"            # Hotelkosten (laut Beleg) bei Übernachtungen erfragen
 # Standardkonten je Kontenrahmen und Tätigkeit: Verpflegungsmehraufwand / Fahrtkosten / Übernachtung
 ACCOUNT_TABLE = {
@@ -50,6 +51,7 @@ DEFAULT_ZONE = "zone.home"
 OUTPUT_SUBDIR = ("reisekosten",)               # <config>/reisekosten - NICHT unter www (dort wäre es öffentlich)
 EXPORT_VIEW_URL = "/api/reisekosten/export/{filename}"  # Monats-/Jahresübersichten, ebenfalls nur mit Anmeldung/Signatur
 PDF_VIEW_URL = "/api/reisekosten/pdf/{number}"  # nur mit Anmeldung bzw. signiertem Link abrufbar
+PROOF_VIEW_URL = "/api/reisekosten/nachweis/{number}"  # Nachweis zur Dreimonatsfrist, ebenso geschützt
 ARRIVAL_DEBOUNCE_SECONDS = 180                # so lange muss die Person "zuhause" sein
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1

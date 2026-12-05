@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -15,15 +16,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ACC_CONTRA, ACC_LODGING, CONF_ASK_FOREIGN, CONF_ASK_HOTEL, CONF_GEO_SENSOR, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
+    ACC_CONTRA, ACC_LODGING, CONF_ASK_FOREIGN, CONF_ASK_HOTEL, CONF_CHECK_FRIST, CONF_GEO_SENSOR, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
     CONF_CALENDARS, CONF_CITY, CONF_COMPANY, CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE,
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
-    CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
+    CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, PROOF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
     STORAGE_VERSION,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
     OPT_AUTO_YEAR_EXPORT, OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
 )
-from .core.calendar_match import pick_event
+from .core.calendar_match import pick_event, stay_days
+from .core.chain import WARN_MONTHS, add_months, address_key, chains_for_trip
 from .core.engine import Accounts, Meta, build_statement, fmt_money
 from .core.foreign import (
     INLAND, country_from_iso, countries_to_text, parse_countries, suggest_from_text,
@@ -58,6 +60,13 @@ def _render(statement, path: Path) -> Path:
     return render_pdf(statement, path)
 
 
+def _render_proof(path: Path, **kwargs) -> Path:
+    """Läuft im Executor: schreibt den Nachweis zur Dreimonatsfrist."""
+    from .core.pdf import render_proof_pdf
+
+    return render_proof_pdf(path, **kwargs)
+
+
 class ReisekostenManager:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
@@ -68,7 +77,7 @@ class ReisekostenManager:
         self._listeners: list = []
         # Eingabepuffer für die Korrektur-Entitäten im Dashboard
         self.ui: dict[str, Any] = {"selected": None, "name": "", "purpose": "", "km": 0.0,
-                                   "overnight": False, "meals": ""}
+                                   "overnight": False, "meals": "", "frist": "keep"}
         self._arrival_timer = None
         self._reminder_timer = None
         self._asked: dict[str, dict[str, Any]] = {}   # offene Reise -> {"sent": Anzahl Erinnerungen, "last": Zeitpunkt}
@@ -89,6 +98,11 @@ class ReisekostenManager:
     def ask_foreign(self) -> bool:
         """Nach dem Land der Reise fragen? (Einrichtung; Standard: aus)"""
         return bool(self.cfg.get(CONF_ASK_FOREIGN, False))
+
+    @property
+    def check_frist(self) -> bool:
+        """Dreimonatsfrist prüfen? (Einrichtung; Standard: an)"""
+        return bool(self.cfg.get(CONF_CHECK_FRIST, True))
 
     def default_activity(self) -> str | None:
         """Tätigkeit neuer Reisen; None = bei „beides“ per Handyfrage klären."""
@@ -182,14 +196,14 @@ class ReisekostenManager:
         trip = next((t for t in self.data["trips"] if t["number"] == self.ui["selected"]), None)
         snap = (trip or {}).get("data")
         if not trip:
-            self.ui.update(name="", purpose="", km=0.0, overnight=False, meals="")
+            self.ui.update(name="", purpose="", km=0.0, overnight=False, meals="", frist="keep")
         elif not snap:
             self.ui.update(name=trip.get("name") or "", purpose=trip.get("purpose") or "", km=0.0,
-                           overnight=False, meals="")
+                           overnight=False, meals="", frist="keep")
         else:
             p = Pending.from_dict(snap)
             self.ui.update(name=p.name or "", purpose=p.purpose or "", km=float(p.km_car or 0),
-                           overnight=bool(p.overnight), meals=meals_to_text(p.meals))
+                           overnight=bool(p.overnight), meals=meals_to_text(p.meals), frist="keep")
 
     def ui_select(self, number: str) -> None:
         self.ui["selected"] = number
@@ -204,9 +218,13 @@ class ReisekostenManager:
         """Korrekturfelder auf die gewählte Abrechnung anwenden (PDF neu erzeugen)."""
         if not self.ui["selected"]:
             raise ValueError("Keine Abrechnung ausgewählt")
-        await self.async_regenerate(self.ui["selected"], {
-            "name": self.ui["name"], "purpose": self.ui["purpose"], "km_car": self.ui["km"],
-            "overnight": self.ui["overnight"], "meals": self.ui["meals"] or "-"})
+        changes = {"name": self.ui["name"], "purpose": self.ui["purpose"], "km_car": self.ui["km"],
+                   "overnight": self.ui["overnight"], "meals": self.ui["meals"] or "-"}
+        if self.ui["frist"] in ("apply", "skip"):
+            changes["three_month_rule"] = self.ui["frist"]
+        await self.async_regenerate(self.ui["selected"], changes)
+        self.ui["frist"] = "keep"
+        self._notify_listeners()
 
     async def async_delete_selected(self) -> None:
         if not self.ui["selected"]:
@@ -416,6 +434,7 @@ class ReisekostenManager:
                 return
             self._remember_km(p, odo_start)
             self._remember_country_from_location(p)
+            await self._prepare_chains(p)
             await self._advance(p)
 
     def _remember_km(self, p: Pending, odo_start: float | None) -> None:
@@ -481,6 +500,17 @@ class ReisekostenManager:
                     f"{header}\nIn welchem Land war die Reise? Bei mehreren Ländern mit Datum, z. B. "
                     "03.05 Deutschland, 04.05 Schweiz, 08.05 Österreich. Städte mit eigenem Satz (z. B. New York) "
                     "werden erkannt. Im Inland: „Inland“ tippen.", True)
+        if step == "frist":
+            parts = []
+            for c in p.chains:
+                parts.append(f"{c['label']}: seit {date.fromisoformat(c['start']):%d.%m.%Y} an {len(c['days'])} Tagen "
+                             f"dort, Frist am {date.fromisoformat(c['deadline']):%d.%m.%Y} abgelaufen, "
+                             f"{len(c['over'])} Tag(e) dieser Reise danach.")
+            first = min(date.fromisoformat(d) for c in p.chains for d in c["over"])
+            return ("Reisekosten: Dreimonatsfrist",
+                    f"{header}\n" + "\n".join(parts) + "\nWar das durchgehend dieselbe Tätigkeitsstätte? Bei „Ja“ gibt es "
+                    f"ab {first:%d.%m.%Y} keine Verpflegungspauschale für diesen Ort (Nachweis liegt der Abrechnung bei). "
+                    "Bei „Nein“ wird nicht gekürzt und bei der nächsten Abrechnung dieser Kette frage ich wieder.", False)
         if step == "purpose":
             return "Reisekosten: Zweck", "Zweck der Reise? (z. B. Präsenzunterricht)", True
         if step == "km":
@@ -628,6 +658,8 @@ class ReisekostenManager:
             except ValueError as err:
                 await self._ask(p, step, error=str(err))
                 return False
+            if step == "frist":
+                self._remember_chain_decision(p)
             await self._advance(p)
             return True
 
@@ -650,12 +682,15 @@ class ReisekostenManager:
         """Manuell angelegte Reise (Service reisekosten.add_trip); fehlende Felder werden erfragt."""
         async with self._lock:
             await self._remember_suggestion(p)
+            await self._prepare_chains(p)
             await self._advance(p)
 
     async def _remember_suggestion(self, p: Pending) -> None:
         """Sucht in den gewählten Kalendern nach einem Termin zur Reise (Vorschlag für Ziel/Zweck)."""
         calendars = self.cfg.get(CONF_CALENDARS) or []
-        if not calendars or (p.name is not None and p.purpose is not None and p.countries is not None):
+        need_suggestion = not (p.name is not None and p.purpose is not None and p.countries is not None)
+        need_stays = self.check_frist and p.stays is None
+        if not calendars or not (need_suggestion or need_stays):
             return
         try:
             resp = await self.hass.services.async_call(
@@ -667,12 +702,67 @@ class ReisekostenManager:
             _LOGGER.warning("Kalender konnte nicht gelesen werden: %s", err)
             return
         events = [ev for cal in (resp or {}).values() for ev in (cal or {}).get("events", [])]
+        if need_stays:
+            p.stays = stay_days(events, p.start, p.end, self._own_address_keys())
+        if not need_suggestion:
+            return
         suggestion = pick_event(events, p.start, p.end)
         if suggestion:
             country = self._country_from_events(events, p)
             if country and not (self.data.get("suggest") or {}).get(p.id, {}).get("country"):
                 suggestion["country"] = country
             self.data.setdefault("suggest", {}).setdefault(p.id, {}).update(suggestion)
+
+    def _own_address_keys(self) -> set[str]:
+        """Die eigene Firmenadresse gilt nie als auswärtige Tätigkeitsstätte."""
+        c = self.cfg
+        key = address_key(", ".join(x for x in (c.get(CONF_STREET), c.get(CONF_CITY)) if x))
+        return {key} if key else set()
+
+    def _known_stays(self) -> dict[str, dict[str, str]]:
+        """Aufenthalte aller bisherigen Abrechnungen {ISO-Tag: {Adress-Schlüssel: Adresse}}."""
+        stays: dict[str, dict[str, str]] = {}
+        for t in self.data["trips"]:
+            for day, entries in ((t.get("data") or {}).get("stays") or {}).items():
+                stays.setdefault(day, {}).update(entries)
+        return stays
+
+    async def _prepare_chains(self, p: Pending) -> None:
+        """Dreimonatsfrist: Ketten der Reise bestimmen; bekannte Ja-Entscheidung übernehmen, sonst später fragen."""
+        if not self.check_frist or not p.stays:
+            return
+        stays = self._known_stays()
+        for day, entries in p.stays.items():
+            stays.setdefault(day, {}).update(entries)
+        infos = chains_for_trip(stays, p.start.date(), p.end.date())
+        p.chains = [c for c in infos if c["over"]]
+        if p.chains and all(c["id"] in (self.data.get("chain_yes") or []) for c in p.chains):
+            p.frist = True
+        await self._warn_chains([c for c in infos if not c["over"]], p)
+
+    async def _warn_chains(self, infos: list[dict], p: Pending) -> None:
+        """Hinweis aufs Handy, wenn eine Kette auf die drei Monate zuläuft (nur einmal je Kette, nicht auf der Abrechnung)."""
+        warned = self.data.setdefault("chain_warned", [])
+        for c in infos:
+            start, deadline = date.fromisoformat(c["start"]), date.fromisoformat(c["deadline"])
+            if c["id"] in warned or add_months(start, WARN_MONTHS) > p.end.date() or deadline < p.end.date():
+                continue
+            warned.append(c["id"])
+            await self._notify(
+                "Reisekosten: Dreimonatsfrist",
+                f"Seit {start:%d.%m.%Y} warst du regelmäßig hier: {c['label']}. Die Dreimonatsfrist endet am "
+                f"{deadline:%d.%m.%Y}. Läuft die Kette weiter, gibt es danach für diese Adresse keine "
+                "Verpflegungspauschale mehr; bei der ersten Abrechnung danach frage ich dich.",
+                {"tag": f"rk_frist_{len(warned)}"})
+
+    def _remember_chain_decision(self, p: Pending) -> None:
+        """„Ja“ gilt für die ganze Kette (spätere Reisen werden ohne Frage gekürzt), „Nein“ fragt jedes Mal wieder."""
+        yes = self.data.setdefault("chain_yes", [])
+        for c in p.chains:
+            if p.frist and c["id"] not in yes:
+                yes.append(c["id"])
+            elif not p.frist and c["id"] in yes:
+                yes.remove(c["id"])
 
     def _country_from_events(self, events: list[dict], p: Pending) -> str | None:
         """Ausland-Vorschlag aus Ort/Titel der Kalendertermine (nur wenn ein Land erkannt wird)."""
@@ -767,15 +857,45 @@ class ReisekostenManager:
             extra = (f"\nOneDrive: Apps/…/{ONEDRIVE_FOLDER}" if err is None else f"\n{err}")
         return statement, path, self.signed_link(number), extra
 
+    async def _create_proof(self, p: Pending, number: str) -> tuple[Path | None, str]:
+        """Nachweis zur Dreimonatsfrist neben der Abrechnung. Ohne Kürzung wird ein früherer Nachweis entfernt."""
+        path = self._output() / f"Nachweis_Dreimonatsfrist_{number}.pdf"
+        upload = bool(self.entry.options.get(OPT_UPLOAD_ONEDRIVE))
+        if not (p.frist and p.chains):
+            if await self.hass.async_add_executor_job(path.is_file):
+                await self.hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
+                if upload:
+                    await self._onedrive(path.name, delete=True)
+            return None, ""
+        meta = self._meta(p, number)
+        await self.hass.async_add_executor_job(partial(
+            _render_proof, path, company=meta.company, person=meta.person, number=number,
+            trip_start=p.start.date(), trip_end=p.end.date(), chains=p.chains,
+            confirmed=f"Entscheidung: {meta.user}, {dt_util.now():%d.%m.%Y %H:%M}: Keine Verpflegungspauschale "
+                      "nach Ablauf der Frist bestätigt."))
+        extra = ""
+        if upload:
+            err = await self._upload_onedrive(path)
+            extra = f"\n{err}" if err else ""
+        return path, extra
+
     async def _announce(self, p: Pending, number: str, statement, path: Path, link: str | None,
-                        extra: str, title: str = "Reisekostenabrechnung") -> None:
+                        extra: str, title: str = "Reisekostenabrechnung", proof: Path | None = None) -> None:
         total = fmt_money(Decimal(statement.total))
         if link:
             full = self.absolute_link(link)
-            await self._notify(f"{title} {number}", f"{p.name}: {total}. Zum Öffnen tippen.{extra}",
-                               {"tag": f"rk_{p.id}", "url": full, "clickAction": full})
+            data: dict[str, Any] = {"tag": f"rk_{p.id}", "url": full, "clickAction": full}
+            note = ""
+            if proof:
+                note = " Mit Nachweis zur Dreimonatsfrist."
+                proof_link = self._sign(PROOF_VIEW_URL.format(number=number), 24 * 7)
+                if proof_link:
+                    data["actions"] = [{"action": "URI", "title": "Nachweis Dreimonatsfrist",
+                                        "uri": self.absolute_link(proof_link)}]
+            await self._notify(f"{title} {number}", f"{p.name}: {total}. Zum Öffnen tippen.{note}{extra}", data)
         else:   # Signatur nicht möglich: Pfad anzeigen
-            await self._notify(f"{title} {number}", f"{p.name}: {total}. Gespeichert unter {path}{extra}",
+            note = f"\nNachweis Dreimonatsfrist: {proof}" if proof else ""
+            await self._notify(f"{title} {number}", f"{p.name}: {total}. Gespeichert unter {path}{note}{extra}",
                                {"tag": f"rk_{p.id}"})
 
     async def _complete(self, p: Pending) -> None:
@@ -791,15 +911,21 @@ class ReisekostenManager:
                                f"Die PDF konnte nicht nach {self._output()} geschrieben werden. "
                                "Details stehen im HA-Log.")
             return
+        proof, proof_extra = None, ""
+        try:
+            proof, proof_extra = await self._create_proof(p, number)
+        except Exception:  # noqa: BLE001 - die Abrechnung selbst ist fertig
+            _LOGGER.exception("Nachweis zur Dreimonatsfrist konnte nicht erzeugt werden")
+            proof_extra = "\nDer Nachweis zur Dreimonatsfrist konnte nicht erzeugt werden (siehe HA-Log)."
         self.data["pending"].pop(p.id, None)
         (self.data.get("suggest") or {}).pop(p.id, None)
         self.data["trips"].append({
             "number": number, "file": filename, "path": str(path), "start": p.start.isoformat(),
             "end": p.end.isoformat(), "name": p.name, "purpose": p.purpose,
-            "total": str(statement.total), "data": p.to_dict(),
+            "total": str(statement.total), "data": p.to_dict(), "proof": proof.name if proof else None,
         })
         await self._save()
-        await self._announce(p, number, statement, path, link, extra)
+        await self._announce(p, number, statement, path, link, extra + proof_extra, proof=proof)
         _LOGGER.info("Reisekostenabrechnung %s erstellt: %s", number, path)
 
     # ------------------------------------------------------------------ Übersicht (Monat / Jahr)
@@ -897,6 +1023,7 @@ class ReisekostenManager:
         async with self._lock:
             trip = self._find_trip(number)
             path = Path(trip.get("path") or self._output() / trip["file"])
+            proof_path = path.parent / trip["proof"] if trip.get("proof") else None
             self.data["trips"].remove(trip)
             nums = [int(t["number"][4:]) for t in self.data["trips"] if t["number"][4:].isdigit()]
             self.data["counter"] = max(nums, default=0)
@@ -907,6 +1034,10 @@ class ReisekostenManager:
         if self.entry.options.get(OPT_UPLOAD_ONEDRIVE):
             err = await self._onedrive(path.name, delete=True)
             extra = "" if err is None else f"\n{err}"
+        if proof_path:
+            await self.hass.async_add_executor_job(lambda: proof_path.unlink(missing_ok=True))
+            if self.entry.options.get(OPT_UPLOAD_ONEDRIVE):
+                await self._onedrive(proof_path.name, delete=True)
         await self._notify("Reisekosten", f"Abrechnung {number} gelöscht.{extra}")
 
     async def async_regenerate(self, number: str, changes: dict[str, Any]) -> None:
@@ -931,8 +1062,15 @@ class ReisekostenManager:
                 p.countries = parse_countries(str(changes["countries"]), p.start, p.end, p.end.year)
             if "meals" in changes:
                 p.meals = parse_meals(changes["meals"], p.start, p.end)
+            if changes.get("three_month_rule"):
+                if not p.chains:
+                    raise ValueError(f"Abrechnung {number} liegt in keiner Dreimonatsfrist-Kette")
+                p.frist = changes["three_month_rule"] == "apply"
+                self._remember_chain_decision(p)
             statement, path, link, extra = await self._create_pdf(p, trip["number"], trip["file"])
+            proof, proof_extra = await self._create_proof(p, trip["number"])
             trip.update({"path": str(path), "name": p.name, "purpose": p.purpose,
-                         "total": str(statement.total), "data": p.to_dict()})
+                         "total": str(statement.total), "data": p.to_dict(), "proof": proof.name if proof else None})
             await self._save()
-        await self._announce(p, trip["number"], statement, path, link, extra, title="Neu erzeugt:")
+        await self._announce(p, trip["number"], statement, path, link, extra + proof_extra, title="Neu erzeugt:",
+                             proof=proof)

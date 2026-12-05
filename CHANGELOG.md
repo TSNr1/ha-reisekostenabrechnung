@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.0]
+### Neu
+- **Dreimonatsfrist für die Verpflegungspauschale.** Bei einer Tätigkeit an derselben Adresse gibt es die Pauschale nur für die ersten drei Monate (§ 9 Abs. 4a Satz 6 und 7 EStG). Die Integration wertet dafür die **Orte deiner Kalendertermine** aus (neuer Schalter *Dreimonatsfrist prüfen* in Einrichtung und *Optionen → Grunddaten*, standardmäßig **an**). Verglichen wird die Adresse aus Straße mit Hausnummer und Postleitzahl; verschiedene Kunden zählen auch bei geringer Entfernung als verschiedene Orte, die eigene Firmenadresse zählt nie.
+- **So entsteht eine Kette:** Sobald innerhalb von sieben aufeinanderfolgenden Tagen mindestens drei Tage an derselben Adresse liegen (auch Samstag bis Montag), beginnt die Frist. Die Kette bleibt bestehen, solange zwischen zwei Aufenthalten höchstens 28 Tage liegen; auch ein einzelner Tag hält sie aufrecht, schwächere Wochen unterbrechen sie nicht. Erst 28 Tage am Stück ohne Aufenthalt beenden sie, eine neue Kette braucht wieder drei Tage innerhalb von sieben Tagen.
+- **Hinweis aufs Handy:** Läuft eine Kette auf die drei Monate zu (ab zwei Monaten), kommt einmal eine Nachricht mit Adresse und Fristende. Auf der Abrechnung steht dazu nichts.
+- **Frage bei der ersten Abrechnung nach Fristende:** Enthält eine Abrechnung Tage nach dem Fristende, fragt die Integration auf dem Handy, ob es durchgehend dieselbe Tätigkeitsstätte war. Bei *Ja* entfällt die Pauschale für diese Tage, bei *Nein* wird wie bisher abgerechnet. Ein *Ja* gilt für die ganze Kette, spätere Reisen werden ohne neue Frage gekürzt; bei *Nein* fragt die Integration bei jeder weiteren Abrechnung der Kette wieder.
+- **Begründung und Nachweis:** Gekürzte Tage erscheinen auf der Abrechnung mit 0,00 EUR und der Begründung (Dreimonatsfrist, Adresse, Fristbeginn). Dazu entsteht ein zusätzliches PDF *Nachweis Dreimonatsfrist* mit allen Aufenthaltstagen und der Wochenübersicht, neben der Abrechnung abgelegt (und in OneDrive, wenn aktiviert). In der Benachrichtigung öffnest du es über die Schaltfläche *Nachweis Dreimonatsfrist*.
+- **Nachträglich ändern:** Die Entscheidung lässt sich über das neue Feld *Dreimonatsfrist* (`select.reisekosten_dreimonatsfrist`) in der Karte *Abrechnung korrigieren* ändern (*Wie bisher / Keine Pauschale ab Fristende / Ohne Kürzung abrechnen*) und mit *Abrechnung neu erzeugen* übernehmen. Der Dienst `reisekosten.regenerate` kennt dafür das Feld `three_month_rule` (`apply` oder `skip`), `reisekosten.answer` den Schritt `frist`.
+### Hinweise
+- **Die Aufenthalte werden erst ab diesem Update aufgezeichnet.** Ältere Reisen fließen nicht in eine Kette ein; eine bereits laufende Frist beginnt für die Integration mit der ersten Reise nach dem Update. Das steht auch als Hinweis bei der Einrichtung.
+- Ohne Kalender oder ohne Ort im Kalendertermin gibt es keine Aufenthalte und damit keine Kette.
+- Das Drei-Tage-Kriterium stammt aus dem BMF-Schreiben für Arbeitnehmer (25.11.2020); eine eigene Regel für Selbstständige habe ich nicht gefunden. Die Frist selbst gilt nach der Rechtsprechung auch für Selbstständige (BFH III R 94/10). Die Integration zählt streng und überlässt dir die Entscheidung bei der Frage. Im Zweifel bitte mit dem Steuerberater abstimmen.
+- Die Abbildung der Karte *Abrechnung korrigieren* in der README zeigt das neue Feld noch nicht; die YAML-Vorlage enthält es.
+
 ## [0.16.2]
 ### Geändert
 - Die Auswahl des Standort-Sensors in den Optionen zeigt nur noch Sensoren, die einen Ländercode liefern (z. B. *Geocoded Location* der Companion-App), statt aller Sensoren. Findet die Integration keinen, werden alle Sensoren der Companion-App angeboten. Eine bereits gewählte Entität bleibt immer wählbar.

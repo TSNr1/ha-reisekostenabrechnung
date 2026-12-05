@@ -56,6 +56,10 @@ class Trip:
     lodging_note: str = ""
     # Auslandsreisen: Satz je Kalendertag (fehlt der Tag oder ist None: Inlandssätze aus den Regeln).
     day_rates: dict[date, Rate | None] = field(default_factory=dict)
+    # Dreimonatsfrist: an diesen Tagen gibt es keine Verpflegungspauschale (Tätigkeitsstätte länger als drei Monate);
+    # `frist_note` nennt Adresse und Fristbeginn für die Begründung auf der Abrechnung.
+    frist_days: frozenset[date] = frozenset()
+    frist_note: str = ""
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None or self.end.tzinfo is None:
@@ -77,6 +81,7 @@ class DayAmount:
     meals: tuple[str, ...] = ()
     place: str | None = None     # Ausland: Land/Ort dieses Tages; None = Inland
     p24: Decimal = ZERO          # Pauschale für 24 Stunden an diesem Tag (Grundlage der Kürzung)
+    frist: bool = False          # keine Pauschale wegen Dreimonatsfrist
 
     @property
     def net(self) -> Decimal:
@@ -232,6 +237,9 @@ def per_diem(trip: Trip, rules: Rules) -> list[DayAmount]:
         meals = trip.meals.get(d.day, set())
         r = trip.day_rates.get(d.day)
         p24 = rules.p24 if r is None else r.p24
+        if d.day in trip.frist_days:
+            result.append(DayAmount(d.day, d.kind, d.shown, ZERO, ZERO, (), None if r is None else r.label, p24, True))
+            continue
         cut = min(_cut_for(meals, rules, p24), d.gross)
         result.append(DayAmount(d.day, d.kind, d.shown, d.gross, cut,
                                 tuple(m for m in MEAL_NAMES if m in meals),
@@ -248,9 +256,22 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
     lines: list[Line] = []
 
     run: list[DayAmount] = []
+    frist_run: list[DayAmount] = []
 
     def where(d: DayAmount) -> str:
         return f" – {d.place}" if d.place else ""
+
+    def flush_frist() -> None:
+        """Tage ohne Pauschale wegen Dreimonatsfrist: eine Zeile je zusammenhängendem Abschnitt, mit Begründung."""
+        if not frist_run:
+            return
+        a, b = frist_run[0].day, frist_run[-1].day
+        span = fmt_date(a) if a == b else f"{fmt_date(a)} - {fmt_date(b)}"
+        sub = "Dreimonatsfrist (§ 9 Abs. 4a Satz 6 EStG): Tätigkeitsstätte länger als drei Monate"
+        if trip.frist_note:
+            sub += f" – {trip.frist_note}"
+        lines.append(Line(a, f"Verpflegungspausch. {span}: keine Pauschale", sub, ZERO))
+        frist_run.clear()
 
     def flush_run() -> None:
         if not run:
@@ -265,6 +286,11 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
         run.clear()
 
     for d in days:
+        if d.frist:
+            flush_run()
+            frist_run.append(d)
+            continue
+        flush_frist()
         if d.kind == "full" and not d.meals and (not run or (run[0].place, run[0].gross) == (d.place, d.gross)):
             run.append(d)
             continue
@@ -289,6 +315,7 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
             names = ", ".join(MEAL_NAMES[m] for m in d.meals)
             lines.append(Line(d.day, f"Kürzung gestellte Mahlzeiten {stamp}: {names}", None, -d.cut))
     flush_run()
+    flush_frist()
 
     km_total = ZERO
     for key, rate in (("car", rules.km_car), ("motorcycle", rules.km_motorcycle),

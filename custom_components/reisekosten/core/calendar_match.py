@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, time, timedelta
 
+from .chain import address_key, address_label
+
 
 def _to_dt(value: str, tz) -> datetime | None:
     try:
@@ -61,3 +63,28 @@ def pick_event(events: list[dict], start: datetime, end: datetime) -> dict[str, 
     places = [_place(h[2].get("location")) or _oneline(h[2].get("summary")) for h in chosen]
     purposes = [_oneline(h[2].get("summary")) or _place(h[2].get("location")) for h in chosen]
     return {"name": _unique(places, ", "), "purpose": _unique(purposes, "; ")}
+
+
+def stay_days(events: list[dict], start: datetime, end: datetime, exclude=frozenset()) -> dict[str, dict[str, str]]:
+    """Aufenthalte je Reisetag aus den Kalenderterminen mit Ort: {ISO-Tag: {Adress-Schlüssel: Adresse}}.
+
+    Mehrtägige Termine zählen für jeden Tag; `exclude` sind Adress-Schlüssel, die nie als Einsatzort gelten
+    (z. B. die eigene Firmenadresse).
+    """
+    out: dict[str, dict[str, str]] = {}
+    tz = start.tzinfo
+    for ev in events:
+        key = address_key(ev.get("location"))
+        if not key or key in exclude:
+            continue
+        s, e = _to_dt(ev.get("start"), tz), _to_dt(ev.get("end"), tz)
+        if s is None or e is None:
+            continue
+        s, e = s.astimezone(tz), e.astimezone(tz)
+        first = max(s.date(), start.date())
+        last = min((max(e, s + timedelta(seconds=1)) - timedelta(microseconds=1)).date(), end.date())
+        day = first
+        while day <= last:
+            out.setdefault(day.isoformat(), {})[key] = address_label(ev.get("location"))
+            day += timedelta(days=1)
+    return out
