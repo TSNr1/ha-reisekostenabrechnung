@@ -19,6 +19,7 @@
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
+          "home_country": "Home country (counts as domestic, no foreign rate)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       }
@@ -57,6 +58,7 @@
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
+          "home_country": "Home country (counts as domestic, no foreign rate)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       },

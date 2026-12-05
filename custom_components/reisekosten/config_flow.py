@@ -10,8 +10,9 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .core.foreign import table_for
 from .const import (
-    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_GEO_SENSOR, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
+    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_GEO_SENSOR, CONF_HOME_COUNTRY, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
     CHART_OPTIONS, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER, CONF_WORK_ZONE, EMPLOYMENT_OPTIONS,
     CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE, DEFAULT_ZONE, DOMAIN,
     OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE,
@@ -89,6 +90,9 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
                 mode=selector.SelectSelectorMode.DROPDOWN)),
         vol.Required(CONF_ASK_HOTEL, default=bool(cur.get(CONF_ASK_HOTEL, False))): selector.BooleanSelector(),
         vol.Required(CONF_ASK_FOREIGN, default=bool(cur.get(CONF_ASK_FOREIGN, False))): selector.BooleanSelector(),
+        vol.Required(CONF_HOME_COUNTRY, default=cur.get(CONF_HOME_COUNTRY, "Deutschland")):
+            selector.SelectSelector(selector.SelectSelectorConfig(
+                options=["Deutschland"] + sorted(table_for(2026)), mode=selector.SelectSelectorMode.DROPDOWN)),
         vol.Optional(CONF_GEO_SENSOR, description={"suggested_value": cur.get(CONF_GEO_SENSOR)}):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
