@@ -117,57 +117,120 @@ Die Integration legt ein Gerät „Reisekosten“ mit diesen Entitäten an (die 
 | `sensor.reisekosten_reisen_dieses_jahr` | Anzahl der Abrechnungen im laufenden Jahr |
 | `sensor.reisekosten_offene_reisen` | Anzahl unbeantworteter Reisen; Attribut `reisen` mit Start, Ende und der offenen Frage |
 
-Beispielkarte:
+Die folgenden Karten sind so aufgebaut wie in der Ansicht „Büro“ des Autors (Dashboard mit *Bereiche*-Ansicht, Abschnitte als Raster). Die Entitäts-IDs sind die deutschen Standardnamen; bei dir können sie mit einem Präfix beginnen (z. B. `sensor.buro_reisekosten_martin_summe_jahr`). Am einfachsten fügst du die Karten im Dashboard-Editor über *Karte hinzufügen → Manuell* ein und passt die IDs an.
+
+### Übersicht
+<img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-uebersicht.png" alt="Karte Übersicht" width="320">
 
 ```yaml
-type: entities
-title: Reisekosten
-entities:
-  - binary_sensor.reisekosten_unterwegs
-  - sensor.reisekosten_letzte_abrechnung
-  - sensor.reisekosten_summe_monat
-  - sensor.reisekosten_summe_jahr
-  - sensor.reisekosten_reisen_dieses_jahr
-  - sensor.reisekosten_offene_reisen
+type: grid
+cards:
+  - type: heading
+    heading: Übersicht
+    icon: mdi:briefcase-clock
+  - type: entities
+    entities:
+      - entity: binary_sensor.reisekosten_unterwegs
+        name: Unterwegs
+      - entity: sensor.reisekosten_letzte_abrechnung
+        name: Letzte Abrechnung
+      - entity: sensor.reisekosten_summe_monat
+        name: Summe Monat
+      - entity: sensor.reisekosten_summe_jahr
+        name: Summe Jahr
+      - entity: sensor.reisekosten_reisen_dieses_jahr
+        name: Reisen dieses Jahr
+      - entity: sensor.reisekosten_offene_reisen
+        name: Offene Reisen
 ```
 
-Link zur letzten PDF (signiert, 24 Stunden gültig):
+### Übersichten erstellen
+<img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-uebersichten-erstellen.png" alt="Karte Übersichten erstellen" width="320">
+
+Diese Karte gehört in denselben Abschnitt direkt unter die Übersicht. Die Knöpfe erzeugen die Monats- und Jahresübersicht (siehe [Monats- und Jahresübersicht](#monats--und-jahresübersicht)).
+
+```yaml
+type: grid
+cards:
+  - type: heading
+    heading: Übersichten erstellen
+    heading_style: subtitle
+  - type: entities
+    entities:
+      - entity: button.reisekosten_ubersicht_vormonat_erstellen
+        name: Vormonat
+      - entity: button.reisekosten_ubersicht_laufendes_jahr_erstellen
+        name: Laufendes Jahr
+      - entity: button.reisekosten_ubersicht_vorjahr_erstellen
+        name: Vorjahr
+```
+
+### Abrechnung korrigieren
+<img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-abrechnung-korrigieren.png" alt="Karte Abrechnung korrigieren" width="320">
+
+Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.) Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist. Hotelkosten und Länder lassen sich über den Dienst `reisekosten.regenerate` (Felder `lodging`, `countries`) korrigieren.
+
+```yaml
+type: grid
+cards:
+  - type: heading
+    heading: Abrechnung korrigieren
+    icon: mdi:file-document-edit
+  - type: entities
+    entities:
+      - entity: select.reisekosten_abrechnung
+        name: Abrechnung
+      - entity: text.reisekosten_reise
+        name: Reise
+      - entity: text.reisekosten_zweck
+        name: Zweck
+      - entity: text.reisekosten_gestellte_mahlzeiten
+        name: Mahlzeiten
+      - entity: number.reisekosten_kilometer
+        name: Kilometer
+      - entity: switch.reisekosten_ubernachtung
+        name: Übernachtung
+      - entity: button.reisekosten_abrechnung_neu_erzeugen
+        name: Neu erzeugen
+        tap_action:
+          action: toggle
+      - entity: button.reisekosten_abrechnung_loschen
+        name: Löschen
+        tap_action:
+          action: toggle
+          confirmation:
+            text: Abrechnung wirklich löschen?
+```
+
+### Offene Reise
+<img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-offene-reise.png" alt="Karte Offene Reise" width="320">
+
+Mit `text.reisekosten_antwort_auf_offene_frage` lässt sich die Handy-Frage auch am Dashboard beantworten.
+
+```yaml
+type: grid
+cards:
+  - type: heading
+    heading: Offene Reise
+    heading_style: subtitle
+  - type: entities
+    entities:
+      - entity: text.reisekosten_antwort_auf_offene_frage
+        name: Antwort
+      - entity: button.reisekosten_offene_reise_verwerfen
+        name: Reise verwerfen
+      - entity: button.reisekosten_offene_frage_erneut_senden
+        name: Frage erneut senden
+```
+
+### Link zur letzten PDF
+Signiert, 24 Stunden gültig:
 
 ```yaml
 type: markdown
 content: >
   [Letzte Abrechnung öffnen]({{ state_attr('sensor.reisekosten_letzte_abrechnung', 'link') }})
 ```
-
-### Korrekturkarte
-Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Mit `text.reisekosten_antwort_auf_offene_frage` lässt sich die Handy-Frage auch am Dashboard beantworten. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.)
-
-```yaml
-type: entities
-title: Abrechnung korrigieren
-entities:
-  - select.reisekosten_abrechnung
-  - text.reisekosten_reise
-  - text.reisekosten_zweck
-  - text.reisekosten_gestellte_mahlzeiten
-  - number.reisekosten_kilometer
-  - switch.reisekosten_ubernachtung
-  - entity: button.reisekosten_abrechnung_neu_erzeugen
-    tap_action:
-      action: toggle
-  - entity: button.reisekosten_abrechnung_loschen
-    tap_action:
-      action: toggle
-      confirmation:
-        text: Abrechnung wirklich löschen?
-  - type: section
-    label: Offene Reise
-  - text.reisekosten_antwort_auf_offene_frage
-  - button.reisekosten_offene_reise_verwerfen
-  - button.reisekosten_offene_frage_erneut_senden
-```
-
-(Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist.)
 
 ## Dienste
 - `reisekosten.add_trip` – Reise manuell anlegen (`start`, `end`; nicht angegebene Felder werden per Handy-Rückfrage erfragt)
