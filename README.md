@@ -14,7 +14,7 @@ fragt sie auf dem Handy nach Reiseziel, Zweck, Kilometern (und ggf. Übernachtun
 **Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, an unbeantwortete Fragen erinnern, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen, PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
 
 **Grenzen (Stand jetzt):**
-- Nur **Deutschland** (Inlandspauschalen 14 € / 28 € / 14 €, Stand 2026), keine Auslandspauschalen. Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
+- Inland (14 € / 28 € / 14 €, Stand 2026) und **Ausland** (Verpflegungspauschalen laut BMF-Tabelle 2026, optional zuschaltbar, ohne Übernachtungspauschalen). Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
 - Keine **Dreimonatsfrist** bei längerer Tätigkeit am selben Ort, keine steuerliche Prüfung der „ersten Tätigkeitsstätte“.
 - **Hotelkosten** lassen sich als Betrag laut Rechnung erfassen (optional, siehe [Hotelkosten](#hotelkosten-optional)); der **Beleg selbst** (Foto/PDF) wird noch nicht in der Abrechnung abgelegt. Eine Übernachtungspauschale ohne Beleg gibt es nicht.
 - Eine Person und eine Heimzone (optional eine Arbeitszone) je Einrichtung.
@@ -82,6 +82,15 @@ Ist der Schalter an und gab es eine Übernachtung, fragt die Integration nach de
 - Die Monats-/Jahresübersicht bekommt eine Spalte *Übernachtung*.
 - Nachträglich ändern: Dienst `reisekosten.regenerate` mit `lodging`, z. B. `100 Pension Müller`. Bei `reisekosten.add_trip` geht das ebenfalls.
 - **Hinweise:** Der Betrag wird brutto als Gesamtbetrag gebucht, **Vorsteuer wird nicht ausgewiesen**. Ein im Zimmerpreis enthaltenes Frühstück gehört nicht in den Betrag; es wird über die Frage nach gestellten Mahlzeiten gekürzt. Wie das im Einzelfall zu behandeln ist, klärst du mit Steuerberater oder Arbeitgeber.
+
+## Auslandsreisen (optional)
+Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Schalter *Auslandsreisen: nach dem Land der Reise fragen*; er ist standardmäßig **aus**. Ist er an, fragt die Integration auf dem Handy nach dem Land. Ein Vorschlag kommt aus Ort und Titel des Kalendertermins und, wenn du den Standort-Sensor der Companion-App (*Geocoded Location*) wählst, vom Standort bei der Rückkehr. *Inland* beendet die Frage.
+
+- **Ein Land:** einfach `Schweiz` oder `New York` antworten. Städte mit eigenem Satz (z. B. New York, Paris, London, Genf) werden erkannt, andere Städte rechnen mit dem Landessatz.
+- **Mehrere Länder mit Datum:** `04.05 Deutschland, 05.05 USA New York, 08.05 Österreich`. Ein Land gilt ab dem Datum bis zum nächsten Eintrag.
+- Die Verpflegungspauschale wird je Kalendertag aus der **BMF-Tabelle** (Schreiben vom 5.12.2025, gültig ab 1.1.2026) berechnet; die Kürzung für gestellte Mahlzeiten richtet sich nach dem 24-Stunden-Satz des jeweiligen Tages. Länder ohne eigenen Eintrag rechnen mit dem Satz von Luxemburg (*Sonstiges Land*).
+- Maßgebend ist der Ort, den du vor 24 Uhr Ortszeit erreichst (Anreise- und Zwischentage) bzw. der letzte Tätigkeitsort (Abreisetag). Gib das Land entsprechend an.
+- Übernachtungspauschalen gibt es nicht; Hotelkosten laufen weiter über die Hotelkosten-Option. In der Übersicht (CSV) steht eine neue letzte Spalte *Länder*.
 
 ## Monats- und Jahresübersicht
 Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
@@ -172,7 +181,6 @@ entities:
 Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste ohne Terminzusage; Reihenfolge und Umfang können sich ändern. Wünsche gern als [Issue](../../issues) melden.
 
 **Als Nächstes**
-- **Auslandsreisen:** Land pro Reise (Frage auf dem Handy, Vorschlag aus Kalender oder Standort), Auslandspauschalen je Land und Jahr, Übernachtungspauschalen, besondere An-/Abreise- und Durchreiseregeln.
 - **Dreimonatsfrist:** Hinweis und Berechnung, wenn du länger als drei Monate an derselben Tätigkeitsstätte bist.
 - **Belege zu den Hotelkosten:** Foto oder PDF der Hotelrechnung über einen OneDrive-Ordner der Reise zuordnen und an die Abrechnungs-PDF anhängen (die Beträge selbst gibt es seit 0.15.0).
 
@@ -190,7 +198,7 @@ Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Hinweise
 - Keine Steuerberatung. Pauschalen und Konten bitte mit dem Steuerberater abstimmen.
-- Nicht umgesetzt: Dreimonatsfrist, Ausland, Beleg-Anhang zu den Hotelkosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
+- Nicht umgesetzt: Dreimonatsfrist, Übernachtungspauschalen im Ausland, Beleg-Anhang zu den Hotelkosten, zweite Zone (Betriebsstätte). Siehe [Geplant](#geplant-coming-soon).
 
 ## Haftungsausschluss
 Diese Software wird unentgeltlich und **„wie besehen“ ohne jede Gewähr** bereitgestellt.

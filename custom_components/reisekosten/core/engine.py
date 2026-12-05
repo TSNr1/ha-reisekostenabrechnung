@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
+from .foreign import Rate
 from .rules import Rules
 
 CENT = Decimal("0.01")
@@ -53,6 +54,8 @@ class Trip:
     # Übernachtungskosten laut Beleg (Gesamtbetrag brutto) und ein Hinweis, z. B. Hotel und Rechnungsnummer.
     lodging: Decimal = ZERO
     lodging_note: str = ""
+    # Auslandsreisen: Satz je Kalendertag (fehlt der Tag oder ist None: Inlandssätze aus den Regeln).
+    day_rates: dict[date, Rate | None] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None or self.end.tzinfo is None:
@@ -72,6 +75,8 @@ class DayAmount:
     gross: Decimal               # Pauschale vor Kürzung
     cut: Decimal = ZERO          # Kürzung (positiv)
     meals: tuple[str, ...] = ()
+    place: str | None = None     # Ausland: Land/Ort dieses Tages; None = Inland
+    p24: Decimal = ZERO          # Pauschale für 24 Stunden an diesem Tag (Grundlage der Kürzung)
 
     @property
     def net(self) -> Decimal:
@@ -146,6 +151,15 @@ class Statement:
         return sum((l.gross for l in self.lines), ZERO)
 
     @property
+    def foreign_places(self) -> list[str]:
+        """Orte im Ausland in der Reihenfolge der Reise (ohne Wiederholung)."""
+        out: list[str] = []
+        for d in self.days:
+            if d.place and d.place not in out:
+                out.append(d.place)
+        return out
+
+    @property
     def lodging_total(self) -> Decimal:
         return sum((l.net for l in self.lines if l.text == "Übernachtungskosten laut Beleg"), ZERO)
 
@@ -159,10 +173,12 @@ def _qualifies(span: timedelta, rules: Rules) -> bool:
     return span > limit if rules.strictly_more_than else span >= limit
 
 
-def _cut_for(meals: set[str], rules: Rules) -> Decimal:
+def _cut_for(meals: set[str], rules: Rules, p24: Decimal | None = None) -> Decimal:
+    """Kürzung für gestellte Mahlzeiten: Anteil der 24-Stunden-Pauschale des Reisetages (Ausland: des Landes)."""
+    base = rules.p24 if p24 is None else p24
     pct = {"breakfast": rules.cut_breakfast, "lunch": rules.cut_lunch,
            "dinner": rules.cut_dinner}
-    return money(sum((rules.p24 * pct[m] for m in meals), ZERO))
+    return money(sum((base * pct[m] for m in meals), ZERO))
 
 
 def per_diem(trip: Trip, rules: Rules) -> list[DayAmount]:
@@ -171,21 +187,32 @@ def per_diem(trip: Trip, rules: Rules) -> list[DayAmount]:
     d0, d1 = s.date(), e.date()
     raw: list[DayAmount] = []
 
+    def rates(day: date) -> tuple[Decimal, Decimal, Decimal, str | None]:
+        """(24 Stunden, An-/Abreise bzw. mehr als 8 Stunden, 24 Stunden für die Kürzung, Ort) des Tages."""
+        r = trip.day_rates.get(day)
+        if r is None:
+            return rules.p24, rules.arrival_departure, rules.p24, None
+        return r.p24, r.p8, r.p24, r.label
+
+    def single_rate(day: date) -> Decimal:
+        r = trip.day_rates.get(day)
+        return rules.p8 if r is None else r.p8
+
     if d0 == d1:
         span = trip.away if trip.away is not None else _elapsed(s, e)
         if _qualifies(span, rules):
-            raw.append(DayAmount(d0, "single", span, rules.p8))
+            raw.append(DayAmount(d0, "single", span, single_rate(d0)))
 
     elif trip.overnight:
         tz = s.tzinfo
         arrival_shown = datetime.combine(d0 + timedelta(days=1), time(0, 0), tz) - s
         departure_shown = e - datetime.combine(d1, time(0, 0), tz)
-        raw.append(DayAmount(d0, "arrival", arrival_shown, rules.arrival_departure))
+        raw.append(DayAmount(d0, "arrival", arrival_shown, rates(d0)[1]))
         day = d0 + timedelta(days=1)
         while day < d1:
-            raw.append(DayAmount(day, "full", timedelta(hours=24), rules.p24))
+            raw.append(DayAmount(day, "full", timedelta(hours=24), rates(day)[0]))
             day += timedelta(days=1)
-        raw.append(DayAmount(d1, "departure", departure_shown, rules.arrival_departure))
+        raw.append(DayAmount(d1, "departure", departure_shown, rates(d1)[1]))
 
     else:  # über Mitternacht, aber ohne Übernachtung
         span = _elapsed(s, e)
@@ -198,14 +225,17 @@ def per_diem(trip: Trip, rules: Rules) -> list[DayAmount]:
                 day = d0
             else:
                 day = d0 if before > after else d1
-            raw.append(DayAmount(day, "single", span, rules.p8))
+            raw.append(DayAmount(day, "single", span, single_rate(day)))
 
     result = []
     for d in raw:
         meals = trip.meals.get(d.day, set())
-        cut = min(_cut_for(meals, rules), d.gross)
+        r = trip.day_rates.get(d.day)
+        p24 = rules.p24 if r is None else r.p24
+        cut = min(_cut_for(meals, rules, p24), d.gross)
         result.append(DayAmount(d.day, d.kind, d.shown, d.gross, cut,
-                                tuple(m for m in MEAL_NAMES if m in meals)))
+                                tuple(m for m in MEAL_NAMES if m in meals),
+                                None if r is None else r.label, p24))
     return result
 
 
@@ -219,36 +249,42 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
 
     run: list[DayAmount] = []
 
+    def where(d: DayAmount) -> str:
+        return f" – {d.place}" if d.place else ""
+
     def flush_run() -> None:
         if not run:
             return
         first = run[0]
         if len(run) == 1:
-            text = f"Verpflegungspausch. {fmt_date(first.day)} voller Tag"
+            text = f"Verpflegungspausch. {fmt_date(first.day)} voller Tag{where(first)}"
         else:
             text = (f"Verpflegungspausch. {len(run)} Tage ab {fmt_date(first.day)} "
-                    f"x {int(first.gross) if first.gross == int(first.gross) else first.gross} EUR")
+                    f"x {int(first.gross) if first.gross == int(first.gross) else first.gross} EUR{where(first)}")
         lines.append(Line(first.day, text, None, sum((d.net for d in run), ZERO)))
         run.clear()
 
     for d in days:
-        if d.kind == "full" and not d.meals:
+        if d.kind == "full" and not d.meals and (not run or (run[0].place, run[0].gross) == (d.place, d.gross)):
             run.append(d)
             continue
         flush_run()
+        if d.kind == "full" and not d.meals:                    # anderes Land: neue Gruppe beginnen
+            run.append(d)
+            continue
         stamp = fmt_date(d.day)
         hours = fmt_hours(d.shown)
         if d.kind == "arrival":
-            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} Anreisetag ({hours} Std.)",
+            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} Anreisetag ({hours} Std.){where(d)}",
                               f"Abreise: {trip.start:%H:%M}", d.gross))
         elif d.kind == "departure":
-            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} Abreisetag ({hours} Std.)",
+            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} Abreisetag ({hours} Std.){where(d)}",
                               f"Rückkehr: {trip.end:%H:%M}", d.gross))
         elif d.kind == "single":
-            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} ({hours} Std.)",
+            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} ({hours} Std.){where(d)}",
                               f"Abreise: {trip.start:%H:%M}, Rückkehr: {trip.end:%H:%M}", d.gross))
         else:  # voller Tag mit Kürzung
-            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} voller Tag", None, d.gross))
+            lines.append(Line(d.day, f"Verpflegungspausch. {stamp} voller Tag{where(d)}", None, d.gross))
         if d.cut:
             names = ", ".join(MEAL_NAMES[m] for m in d.meals)
             lines.append(Line(d.day, f"Kürzung gestellte Mahlzeiten {stamp}: {names}", None, -d.cut))
@@ -271,10 +307,14 @@ def build_statement(trip: Trip, meta: Meta, rules: Rules) -> Statement:
 
     acc = meta.accounts
     bookings: list[Booking] = []
-    pd_total = sum((d.net for d in days), ZERO)
-    if pd_total:
+    pd_home = sum((d.net for d in days if not d.place), ZERO)
+    pd_abroad = sum((d.net for d in days if d.place), ZERO)
+    if pd_home:
         bookings.append(Booking(acc.per_diem_label, acc.payment, "0.0", acc.per_diem,
-                                acc.contra, pd_total, ZERO, pd_total))
+                                acc.contra, pd_home, ZERO, pd_home))
+    if pd_abroad:
+        bookings.append(Booking(acc.per_diem_label.replace(" DE", " Ausland"), acc.payment, "0.0", acc.per_diem,
+                                acc.contra, pd_abroad, ZERO, pd_abroad))
     if km_total:
         bookings.append(Booking(acc.km_label, acc.payment, "0.0", acc.km,
                                 acc.contra, km_total, ZERO, km_total))

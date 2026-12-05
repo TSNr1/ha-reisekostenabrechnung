@@ -77,9 +77,9 @@ class Csv(unittest.TestCase):
 
     def test_csv_layout_and_totals(self):
         lines = render_csv(self.summary()).split("\r\n")
-        self.assertEqual(lines[0], "Nummer;Start;Ende;Reise;Zweck;Tage;Verpflegung EUR;Kilometer;Fahrtkosten EUR;Übernachtung EUR;Summe EUR")
-        self.assertEqual(lines[2], "2026003;24.11.2026 06:23;24.11.2026 17:56;Bochum;FSPT;1;14,00;100;30,00;0,00;44,00")
-        self.assertEqual(lines[3], "Summe;;;;;;;;;;72,00")      # ohne Aufschlüsselung gibt es nur die Gesamtsumme
+        self.assertEqual(lines[0], "Nummer;Start;Ende;Reise;Zweck;Tage;Verpflegung EUR;Kilometer;Fahrtkosten EUR;Übernachtung EUR;Summe EUR;Länder")
+        self.assertEqual(lines[2], "2026003;24.11.2026 06:23;24.11.2026 17:56;Bochum;FSPT;1;14,00;100;30,00;0,00;44,00;")
+        self.assertEqual(lines[3], "Summe;;;;;;;;;;72,00;")      # ohne Aufschlüsselung gibt es nur die Gesamtsumme
 
     def test_csv_protects_against_formulas_and_quotes_semicolons(self):
         row = render_csv(self.summary()).split("\r\n")[1]

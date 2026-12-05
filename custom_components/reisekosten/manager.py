@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ACC_CONTRA, ACC_LODGING, CONF_ASK_HOTEL, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
+    ACC_CONTRA, ACC_LODGING, CONF_ASK_FOREIGN, CONF_ASK_HOTEL, CONF_GEO_SENSOR, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
     CONF_CALENDARS, CONF_CITY, CONF_COMPANY, CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE,
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
     CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
@@ -25,6 +25,9 @@ from .const import (
 )
 from .core.calendar_match import pick_event
 from .core.engine import Accounts, Meta, build_statement, fmt_money
+from .core.foreign import (
+    INLAND, country_from_iso, parse_countries, suggest_from_text,
+)
 from .core.rules import rules_for
 from .core.summary import (
     FILE_PREFIX, Summary, SummaryRow, in_period, period_key, render_csv, row_from_statement,
@@ -69,6 +72,7 @@ class ReisekostenManager:
         self._arrival_timer = None
         self._reminder_timer = None
         self._asked: dict[str, dict[str, Any]] = {}   # offene Reise -> {"sent": Anzahl Erinnerungen, "last": Zeitpunkt}
+        self._geo_suggested: set[str] = set()         # Reisen, deren Ländervorschlag vom Standort-Sensor kommt
         self._lock = asyncio.Lock()
 
     # ------------------------------------------------------------------ Konfiguration
@@ -80,6 +84,11 @@ class ReisekostenManager:
     def ask_hotel(self) -> bool:
         """Hotelkosten bei Übernachtungen erfragen? (Einrichtung; Standard: aus)"""
         return bool(self.cfg.get(CONF_ASK_HOTEL, False))
+
+    @property
+    def ask_foreign(self) -> bool:
+        """Nach dem Land der Reise fragen? (Einrichtung; Standard: aus)"""
+        return bool(self.cfg.get(CONF_ASK_FOREIGN, False))
 
     def default_activity(self) -> str | None:
         """Tätigkeit neuer Reisen; None = bei „beides“ per Handyfrage klären."""
@@ -217,7 +226,7 @@ class ReisekostenManager:
         if not self.data["pending"] or not text.strip():
             return False
         pid = next(iter(self.data["pending"]))
-        step = next_step(Pending.from_dict(self.data["pending"][pid]), self.rules(2026), self.ask_hotel)
+        step = next_step(Pending.from_dict(self.data["pending"][pid]), self.rules(2026), self.ask_hotel, self.ask_foreign)
         return bool(step) and await self.async_answer(pid, step, text)
 
     def signed_link(self, number: str, hours: int = 24 * 7) -> str | None:
@@ -265,7 +274,7 @@ class ReisekostenManager:
         open_trips = []
         for raw in self.data["pending"].values():
             p = Pending.from_dict(raw)
-            step = next_step(p, self.rules(p.end.year), self.ask_hotel)
+            step = next_step(p, self.rules(p.end.year), self.ask_hotel, self.ask_foreign)
             open_trips.append({"id": p.id, "start": p.start.isoformat(), "end": p.end.isoformat(),
                                "name": p.name, "waiting_for": step or "fertig"})
         return {"month_total": month, "year_total": year, "year_count": year_count, "last": last,
@@ -418,7 +427,7 @@ class ReisekostenManager:
     # ------------------------------------------------------------------ Rückfragen
     async def _advance(self, p: Pending) -> None:
         """Speichert den Stand und stellt die nächste Frage bzw. schließt die Abrechnung ab."""
-        step = next_step(p, self.rules(p.end.year), self.ask_hotel)
+        step = next_step(p, self.rules(p.end.year), self.ask_hotel, self.ask_foreign)
         self.data["pending"][p.id] = p.to_dict()
         await self._save()
         if step is None:
@@ -435,6 +444,11 @@ class ReisekostenManager:
             return "Reisekosten: Tätigkeit", f"{header}\nWar das eine selbstständige oder eine angestellte Reise?", False
         if step == "name":
             return "Reisekosten: Reise", f"{header}\nWohin ging die Reise? (z. B. Kunde Musterstadt)", True
+        if step == "country":
+            return ("Reisekosten: Land",
+                    f"{header}\nIn welchem Land war die Reise? Bei mehreren Ländern mit Datum, z. B. "
+                    "03.05 Deutschland, 04.05 Schweiz, 08.05 Österreich. Städte mit eigenem Satz (z. B. New York) "
+                    "werden erkannt. Im Inland: „Inland“ tippen.", True)
         if step == "purpose":
             return "Reisekosten: Zweck", "Zweck der Reise? (z. B. Präsenzunterricht)", True
         if step == "km":
@@ -477,7 +491,7 @@ class ReisekostenManager:
                 if delay is None or now - info["last"] < delay:
                     continue
                 p = Pending.from_dict(raw)
-                step = next_step(p, self.rules(p.end.year), self.ask_hotel)
+                step = next_step(p, self.rules(p.end.year), self.ask_hotel, self.ask_foreign)
                 if step is not None:
                     await self._ask(p, step, reminder=True)
 
@@ -513,13 +527,16 @@ class ReisekostenManager:
             suggestion = (self.data.get("suggest") or {}).get(p.id, {}).get(step)
             if suggestion:
                 message += (f"\nVorschlag vom Kilometerzähler: {suggestion} km" if step == "km"
-                            else f"\nVorschlag aus dem Kalender: {suggestion}")
+                            else f"\nVorschlag vom Standort: {suggestion}" if step == "country"
+                            and p.id in self._geo_suggested else f"\nVorschlag aus dem Kalender: {suggestion}")
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|accept",
                                 "title": f"Übernehmen: {suggestion}"[:40]})
             if step == "name":
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|discard", "title": "Keine Dienstreise"})
             elif step in ("km", "lodging", "meals"):
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|none", "title": "Keine"})
+            elif step == "country":
+                actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|none", "title": "Inland"})
         elif step == "activity":
             actions = [{"action": f"{ACTION_PREFIX}{p.id}|{step}|self", "title": "Selbstständig"},
                        {"action": f"{ACTION_PREFIX}{p.id}|{step}|employee", "title": "Angestellt"},
@@ -571,7 +588,7 @@ class ReisekostenManager:
                 _LOGGER.debug("Antwort für unbekannte Reise %s", pid)
                 return False
             p = Pending.from_dict(raw)
-            if next_step(p, self.rules(p.end.year), self.ask_hotel) != step:
+            if next_step(p, self.rules(p.end.year), self.ask_hotel, self.ask_foreign) != step:
                 _LOGGER.debug("Veraltete Antwort für Schritt %s ignoriert", step)
                 return False
             try:
@@ -605,8 +622,9 @@ class ReisekostenManager:
 
     async def _remember_suggestion(self, p: Pending) -> None:
         """Sucht in den gewählten Kalendern nach einem Termin zur Reise (Vorschlag für Ziel/Zweck)."""
+        self._remember_country_from_location(p)
         calendars = self.cfg.get(CONF_CALENDARS) or []
-        if not calendars or (p.name is not None and p.purpose is not None):
+        if not calendars or (p.name is not None and p.purpose is not None and p.countries is not None):
             return
         try:
             resp = await self.hass.services.async_call(
@@ -620,7 +638,34 @@ class ReisekostenManager:
         events = [ev for cal in (resp or {}).values() for ev in (cal or {}).get("events", [])]
         suggestion = pick_event(events, p.start, p.end)
         if suggestion:
-            self.data.setdefault("suggest", {})[p.id] = suggestion
+            country = self._country_from_events(events, p)
+            if country and not (self.data.get("suggest") or {}).get(p.id, {}).get("country"):
+                suggestion["country"] = country
+            self.data.setdefault("suggest", {}).setdefault(p.id, {}).update(suggestion)
+
+    def _country_from_events(self, events: list[dict], p: Pending) -> str | None:
+        """Ausland-Vorschlag aus Ort/Titel der Kalendertermine (nur wenn ein Land erkannt wird)."""
+        if not self.ask_foreign:
+            return None
+        for ev in events:
+            for text in (ev.get("location"), ev.get("summary")):
+                found = suggest_from_text(text, p.end.year)
+                if found:
+                    return found
+        return None
+
+    def _remember_country_from_location(self, p: Pending) -> None:
+        """Vorschlag aus dem Standort-Sensor (Companion-App „Geocoded Location“, Attribut iso_country_code)."""
+        entity = self.cfg.get(CONF_GEO_SENSOR)
+        if not self.ask_foreign or not entity:
+            return
+        state = self.hass.states.get(entity)
+        attrs = getattr(state, "attributes", None) or {}
+        code = attrs.get("iso_country_code") or attrs.get("country_code")
+        name = country_from_iso(code, p.end.year)
+        if name and name != INLAND:
+            self.data.setdefault("suggest", {}).setdefault(p.id, {})["country"] = name
+            self._geo_suggested.add(p.id)
 
     def _output(self) -> Path:
         """Zielordner der PDFs (Standard: <config>/reisekosten; absolute Pfade bleiben absolut)."""
@@ -833,6 +878,8 @@ class ReisekostenManager:
                 p.overnight = bool(changes["overnight"])
             if "lodging" in changes:
                 p.lodging, p.lodging_note = parse_lodging(str(changes["lodging"]))
+            if "countries" in changes:
+                p.countries = parse_countries(str(changes["countries"]), p.start, p.end, p.end.year)
             if "meals" in changes:
                 p.meals = parse_meals(changes["meals"], p.start, p.end)
             statement, path, link, extra = await self._create_pdf(p, trip["number"], trip["file"])

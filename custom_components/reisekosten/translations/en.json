@@ -17,6 +17,8 @@
           "work_zone": "Workplace (zone, employees only; commutes are not business trips)",
           "chart": "Chart of accounts for the booking list",
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
+          "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
+          "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       }
@@ -53,6 +55,8 @@
           "work_zone": "Workplace (zone, employees only; commutes are not business trips)",
           "chart": "Chart of accounts for the booking list",
           "ask_hotel_costs": "Ask for hotel costs on overnight stays (amount per receipt, e.g. for claims to your employer)",
+          "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
+          "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         }
       },
@@ -154,6 +158,10 @@
           "name": "Hotel costs",
           "description": "Amount and note, e.g. 189.90 Hotel Mercure, inv. 4711"
         },
+        "countries": {
+          "name": "Countries",
+          "description": "Country or countries with dates, e.g. Switzerland or 03.05 Germany, 04.05 USA New York; “Inland” for domestic"
+        },
         "meals": {
           "name": "Provided meals",
           "description": "08.01 FA, 09.01 M"
@@ -225,6 +233,10 @@
         "lodging": {
           "name": "Hotel costs",
           "description": "Amount and note, e.g. 189.90 Hotel Mercure, inv. 4711"
+        },
+        "countries": {
+          "name": "Countries",
+          "description": "Country or countries with dates, e.g. Switzerland or 03.05 Germany, 04.05 USA New York; “Inland” for domestic"
         },
         "meals": {
           "name": "Meals",

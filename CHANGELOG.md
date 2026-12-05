@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.0]
+### Neu
+- **Auslandsreisen (optional).** Neuer Schalter *Auslandsreisen: nach dem Land der Reise fragen* (Einrichtung und *Optionen → Grunddaten*, standardmäßig **aus**). Ist er an, fragt die Integration auf dem Handy nach dem Land der Reise. Mehrere Länder sind mit Datum möglich, z. B. `04.05 Deutschland, 05.05 USA New York, 08.05 Österreich`. Mit *Inland* wird die Frage beendet.
+- **Verpflegungspauschalen nach BMF-Tabelle 2026** (166 Länder, Städte mit eigenem Satz wie New York, Paris, London, Genf). Der Satz gilt je Kalendertag; die Kürzung für gestellte Mahlzeiten richtet sich nach dem 24-Stunden-Satz des jeweiligen Tages. Länder ohne eigenen Eintrag rechnen mit dem Satz von Luxemburg (*Sonstiges Land*), die Gleichstellungen des BMF (z. B. Mikronesien mit Philippinen) sind berücksichtigt. Übernachtungspauschalen gibt es nicht; Hotelkosten laufen weiter über die Option aus 0.15.0.
+- **Vorschläge:** Das Land wird aus Ort und Titel des Kalendertermins vorgeschlagen und, wenn ein Standort-Sensor der Companion-App (*Geocoded Location*) gewählt ist, aus dem Standort bei der Rückkehr.
+- In der Abrechnung steht bei Auslandstagen das Land hinter der Verpflegungszeile; Inland und Ausland werden getrennt gebucht. Die Übersicht nennt die Auslandsorte.
+- Die Dienste `reisekosten.add_trip` und `reisekosten.regenerate` kennen das Feld `countries`, `reisekosten.answer` den Schritt `country`.
+### Hinweise
+- Die CSV-Übersicht hat eine zusätzliche letzte Spalte *Länder*. Wer die CSV automatisch einliest, sollte die Spaltenzuordnung prüfen.
+- Die Sätze gelten für 2026. Für spätere Jahre muss mit dem BMF-Schreiben des Jahres ein neuer Block ergänzt werden; bis dahin wird der letzte vorhandene verwendet.
+
 ## [0.15.0]
 ### Neu
 - **Hotelkosten laut Beleg (optional).** Wer Übernachtungen beim Arbeitgeber abrechnet, kann die Hotelkosten in der Abrechnung mit erfassen. Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Schalter *Hotelkosten bei Übernachtungen erfragen*; er ist standardmäßig **aus**, wer die Hotelrechnungen ohnehin in seiner Buchhaltung führt, bemerkt also keine Änderung.

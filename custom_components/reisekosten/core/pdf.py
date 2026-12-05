@@ -206,6 +206,8 @@ def render_summary_pdf(summary, path: str | Path) -> Path:
         text = escape(r.name or "")
         if r.purpose:
             text += f"<br/><font size=7.5 color='#555555'>{escape(r.purpose)}</font>"
+        if r.countries:
+            text += f"<br/><font size=7.5 color='#555555'>Ausland: {escape(r.countries)}</font>"
         zeitraum = (f"{r.start:%d.%m.%y}" if r.start.date() == r.end.date()
                     else f"{r.start:%d.%m.%y} - {r.end:%d.%m.%y}")
         data.append([r.number, zeitraum, Paragraph(text, cell), "" if r.days is None else str(r.days),
