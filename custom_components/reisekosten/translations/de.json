@@ -19,7 +19,6 @@
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
-          "home_country": "Heimatland (dort gilt „Inland“, ohne Auslandspauschale)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       }
@@ -58,7 +57,6 @@
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
-          "home_country": "Heimatland (dort gilt „Inland“, ohne Auslandspauschale)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       },

@@ -753,18 +753,6 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         pid = next(iter(self.m.data["pending"]))
         self.assertEqual(self.m.data["suggest"][pid]["country"], "Schweiz")   # Heimreisetag: letzter Ort im Ausland
 
-    async def test_home_country_counts_as_domestic_for_location(self):
-        self.enable_geo()
-        self.m.entry = types.SimpleNamespace(
-            data={**Entry.data, "ask_foreign_trips": True, "geo_sensor": "sensor.geo", "home_country": "Österreich"}, options={})
-        self.geo("AT", utc(2, 6, 0))
-        self.person("not_home", utc(2, 7, 0))
-        self.geo("AT", utc(3, 12, 0))                                    # Wohnsitzland: kein Auslandsvorschlag
-        self.person("home", utc(3, 18, 0))
-        await self.finish_trip()
-        pid = next(iter(self.m.data["pending"]))
-        self.assertNotIn("country", self.m.data.get("suggest", {}).get(pid, {}))
-
     async def test_no_location_suggestion_for_domestic_trip(self):
         self.enable_geo()
         self.geo("DE", utc(2, 6, 0))

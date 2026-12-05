@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ACC_CONTRA, ACC_LODGING, CONF_ASK_FOREIGN, CONF_ASK_HOTEL, CONF_GEO_SENSOR, CONF_HOME_COUNTRY, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
+    ACC_CONTRA, ACC_LODGING, CONF_ASK_FOREIGN, CONF_ASK_HOTEL, CONF_GEO_SENSOR, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
     CONF_CALENDARS, CONF_CITY, CONF_COMPANY, CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE,
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
     CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
@@ -325,8 +325,7 @@ class ReisekostenManager:
         state = self.hass.states.get(entity) if entity else None
         attrs = getattr(state, "attributes", None) or {}
         code = attrs.get("iso_country_code") or attrs.get("country_code")
-        name = country_from_iso(code, dt_util.now().year)
-        return INLAND if name == self.cfg.get(CONF_HOME_COUNTRY, INLAND) else name
+        return country_from_iso(code, dt_util.now().year)
 
     def _geo_record(self, when: datetime | None = None) -> None:
         """Merkt das Land des Sensors für den Kalendertag, solange du unterwegs bist: [zuletzt, zuletzt im Ausland]."""

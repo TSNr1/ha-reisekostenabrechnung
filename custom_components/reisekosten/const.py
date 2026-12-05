@@ -18,7 +18,6 @@ EMPLOYMENT_OPTIONS = ("self_employed", "employee", "both")
 CHART_OPTIONS = ("skr03", "skr04", "custom")
 ACTIVITY_SELF, ACTIVITY_EMPLOYEE = "self", "employee"
 CONF_ASK_FOREIGN = "ask_foreign_trips"           # nach dem Land fragen (Auslandsreisen)
-CONF_HOME_COUNTRY = "home_country"            # Land des Wohnsitzes: dort gilt „Inland“ (keine Auslandspauschale)
 CONF_GEO_SENSOR = "geo_sensor"                # Standort-Sensor (Companion-App „Geocoded Location“) für Ländervorschläge
 CONF_ASK_HOTEL = "ask_hotel_costs"            # Hotelkosten (laut Beleg) bei Übernachtungen erfragen
 # Standardkonten je Kontenrahmen und Tätigkeit: Verpflegungsmehraufwand / Fahrtkosten / Übernachtung

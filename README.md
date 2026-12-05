@@ -14,6 +14,7 @@ fragt sie auf dem Handy nach Reiseziel, Zweck, Kilometern (und ggf. Übernachtun
 **Kann:** Reisen automatisch erkennen, per Handy nachfragen (Ziel, Zweck, Kilometer, Übernachtung, Mahlzeiten), Termine aus Kalendern vorschlagen, an unbeantwortete Fragen erinnern, Verpflegungspauschalen nach deutschem Reisekostenrecht berechnen, PDF mit Buchungsliste erzeugen, optional nach OneDrive kopieren, Abrechnungen am Dashboard korrigieren.
 
 **Grenzen (Stand jetzt):**
+- **Nur nach dem deutschen Steuerrecht, bei Hauptwohnsitz in Deutschland.** Andere Steuersysteme (z. B. Österreich, Schweiz, Frankreich) sind nicht abgebildet; auch die Länderangabe bei Auslandsreisen rechnet immer aus Sicht eines Wohnsitzes in Deutschland.
 - Inland (14 € / 28 € / 14 €, Stand 2026) und **Ausland** (Verpflegungspauschalen laut BMF-Tabelle 2026, optional zuschaltbar, ohne Übernachtungspauschalen). Die Sätze sind **pro Jahr** hinterlegt: Reisen werden mit den Sätzen ihres Jahres berechnet, ändert der Gesetzgeber sie, kommt mit einem Update ein Eintrag für das neue Jahr dazu.
 - Keine **Dreimonatsfrist** bei längerer Tätigkeit am selben Ort, keine steuerliche Prüfung der „ersten Tätigkeitsstätte“.
 - **Hotelkosten** lassen sich als Betrag laut Rechnung erfassen (optional, siehe [Hotelkosten](#hotelkosten-optional)); der **Beleg selbst** (Foto/PDF) wird noch nicht in der Abrechnung abgelegt. Eine Übernachtungspauschale ohne Beleg gibt es nicht.
