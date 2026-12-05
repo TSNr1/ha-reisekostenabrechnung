@@ -15,7 +15,7 @@ MONTH_NAMES = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "Au
 FILE_PREFIX = "Reisekostenuebersicht_"
 FILE_PATTERN = re.compile(rf"^{FILE_PREFIX}\d{{4}}(-\d{{2}})?\.(pdf|csv)$")
 CSV_HEADER = ("Nummer", "Start", "Ende", "Reise", "Zweck", "Tage", "Verpflegung EUR", "Kilometer",
-              "Fahrtkosten EUR", "Übernachtung EUR", "Summe EUR")
+              "Fahrtkosten EUR", "Übernachtung EUR", "Summe EUR", "Länder")
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class SummaryRow:
     km: Decimal | None = None
     km_amount: Decimal | None = None
     lodging: Decimal | None = None       # Übernachtungskosten laut Beleg
+    countries: str = ""                  # Auslandsorte der Reise, durch „; “ getrennt (leer = Inland)
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ def row_from_statement(number: str, st: Statement, stored_total: Decimal) -> Sum
         number=number, start=st.trip.start, end=st.trip.end, name=st.meta.trip_name, purpose=st.meta.purpose,
         total=st.total, days=st.calendar_days, per_diem=per_diem,
         km=sum((Decimal(str(v)) for v in st.trip.km.values()), ZERO), km_amount=st.total - per_diem - lodging,
-        lodging=lodging)
+        lodging=lodging, countries="; ".join(st.foreign_places))
 
 
 def _money(value: Decimal | None) -> str:
@@ -117,11 +118,11 @@ def render_csv(summary: Summary) -> str:
         km = "" if r.km is None else (f"{r.km.normalize():f}".replace(".", ",") if r.km else "0")
         w.writerow([r.number, f"{r.start:%d.%m.%Y %H:%M}", f"{r.end:%d.%m.%Y %H:%M}", _text(r.name),
                     _text(r.purpose), "" if r.days is None else r.days, _money(r.per_diem), km,
-                    _money(r.km_amount), _money(r.lodging), _money(r.total)])
+                    _money(r.km_amount), _money(r.lodging), _money(r.total), _text(r.countries)])
     if summary.has_gaps:       # Teilsummen wären neben der Gesamtsumme irreführend
-        w.writerow(["Summe", "", "", "", "", "", "", "", "", "", _money(summary.total)])
+        w.writerow(["Summe", "", "", "", "", "", "", "", "", "", _money(summary.total), ""])
     else:
         w.writerow(["Summe", "", "", "", "", "", _money(summary.per_diem_total),
                     f"{summary.km_total.normalize():f}".replace(".", ",") if summary.km_total else "0",
-                    _money(summary.km_amount_total), _money(summary.lodging_total), _money(summary.total)])
+                    _money(summary.km_amount_total), _money(summary.lodging_total), _money(summary.total), ""])
     return buf.getvalue()

@@ -11,7 +11,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
-    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
+    ACC_CONTRA, ACC_KM, ACC_LODGING, CONF_ASK_HOTEL, CONF_ASK_FOREIGN, CONF_GEO_SENSOR, ACC_PAYMENT, ACC_PER_DIEM, CONF_CALENDARS, CONF_CITY, CONF_COMPANY,
     CHART_OPTIONS, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER, CONF_WORK_ZONE, EMPLOYMENT_OPTIONS,
     CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE, DEFAULT_ZONE, DOMAIN,
     OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE,
@@ -88,6 +88,9 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
                 options=list(CHART_OPTIONS), translation_key="chart",
                 mode=selector.SelectSelectorMode.DROPDOWN)),
         vol.Required(CONF_ASK_HOTEL, default=bool(cur.get(CONF_ASK_HOTEL, False))): selector.BooleanSelector(),
+        vol.Required(CONF_ASK_FOREIGN, default=bool(cur.get(CONF_ASK_FOREIGN, False))): selector.BooleanSelector(),
+        vol.Optional(CONF_GEO_SENSOR, description={"suggested_value": cur.get(CONF_GEO_SENSOR)}):
+            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         vol.Required(CONF_NOTIFY, **_d(cur, CONF_NOTIFY)): selector.SelectSelector(

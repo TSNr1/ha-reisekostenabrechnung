@@ -7,9 +7,10 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from .engine import Trip, per_diem
+from .foreign import day_rates, parse_countries
 from .rules import Rules
 
-STEPS = ("activity", "name", "purpose", "km", "overnight", "lodging", "meals")
+STEPS = ("activity", "name", "country", "purpose", "km", "overnight", "lodging", "meals")
 SKIP = {"", "-", "nein", "keine", "0"}
 MEAL_LETTERS = {"F": "breakfast", "M": "lunch", "A": "dinner"}
 
@@ -26,6 +27,8 @@ class Pending:
     meals: dict[date, set[str]] | None = None
     lodging: Decimal | None = None       # Übernachtungskosten laut Beleg; None = noch nicht gefragt
     lodging_note: str = ""               # Hotel / Rechnungsnummer als Verweis auf den Beleg
+    # Auslandsreisen: [[Datum ISO, Land, Ort, Zusatz], ...] (Land gilt ab dem Datum); [] = Inland; None = noch nicht gefragt
+    countries: list[list[str]] | None = None
     note: str = ""
     away_minutes: int | None = None      # Summe mehrerer Abwesenheiten am selben Tag
     activity: str | None = "self"        # "self" (selbstständig) | "employee" (angestellt); None = noch fragen
@@ -39,6 +42,7 @@ class Pending:
             "meals": None if self.meals is None else
             {d.isoformat(): sorted(v) for d, v in self.meals.items()},
             "lodging": None if self.lodging is None else str(self.lodging), "lodging_note": self.lodging_note,
+            "countries": self.countries,
             "note": self.note, "away_minutes": self.away_minutes, "activity": self.activity,
         }
 
@@ -56,6 +60,7 @@ class Pending:
             {date.fromisoformat(k): set(v) for k, v in meals.items()},
             lodging=None if data.get("lodging") is None else Decimal(data["lodging"]),
             lodging_note=data.get("lodging_note", ""),
+            countries=data.get("countries"),
             note=data.get("note", ""), away_minutes=data.get("away_minutes"),
             activity=data.get("activity", "self"),
         )
@@ -69,7 +74,8 @@ def to_trip(p: Pending) -> Trip:
     km = {"car": p.km_car} if p.km_car and p.km_car > 0 else {}
     away = timedelta(minutes=p.away_minutes) if p.away_minutes is not None and not crosses_midnight(p) else None
     return Trip(p.start, p.end, overnight=bool(p.overnight), meals=p.meals or {}, km=km, away=away,
-                lodging=p.lodging or Decimal(0), lodging_note=p.lodging_note)
+                lodging=p.lodging or Decimal(0), lodging_note=p.lodging_note,
+                day_rates=day_rates(p.countries, p.start, p.end, p.end.year) if p.countries else {})
 
 
 def qualifies(start: datetime, end: datetime, rules: Rules) -> bool:
@@ -84,11 +90,15 @@ def qualifies_span(span: timedelta, rules: Rules) -> bool:
     return span > limit if rules.strictly_more_than else span >= limit
 
 
-def next_step(p: Pending, rules: Rules, ask_lodging: bool = False) -> str | None:
+def next_step(p: Pending, rules: Rules, ask_lodging: bool = False, ask_foreign: bool = False) -> str | None:
     if p.activity is None:
         return "activity"
     if p.name is None:
         return "name"
+    if p.countries is None:
+        if ask_foreign:
+            return "country"
+        p.countries = []                 # Auslandsreisen werden nicht abgefragt: alles Inland
     if p.purpose is None:
         return "purpose"
     if p.km_car is None:
@@ -196,6 +206,8 @@ def apply_answer(p: Pending, step: str, text: str) -> None:
         p.name = "Dienstreise" if text in ("", "-") else text
     elif step == "purpose":
         p.purpose = "Dienstreise" if text in ("", "-") else text
+    elif step == "country":
+        p.countries = parse_countries(text, p.start, p.end, p.end.year)
     elif step == "km":
         p.km_car = parse_km(text)
     elif step == "overnight":

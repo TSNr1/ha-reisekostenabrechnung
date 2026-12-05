@@ -17,6 +17,8 @@
           "work_zone": "Arbeitsstätte (Zone, nur für Angestellte; Wege Wohnung–Arbeit sind keine Dienstreise)",
           "chart": "Kontenrahmen für die Buchungsliste",
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
+          "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
+          "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       }
@@ -53,6 +55,8 @@
           "work_zone": "Arbeitsstätte (Zone, nur für Angestellte; Wege Wohnung–Arbeit sind keine Dienstreise)",
           "chart": "Kontenrahmen für die Buchungsliste",
           "ask_hotel_costs": "Hotelkosten bei Übernachtungen erfragen (Betrag laut Rechnung, z. B. für die Abrechnung beim Arbeitgeber)",
+          "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
+          "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         }
       },
@@ -154,6 +158,10 @@
           "name": "Hotelkosten",
           "description": "Betrag und Hinweis, z. B. 189,90 Hotel Mercure, RE 4711"
         },
+        "countries": {
+          "name": "Länder",
+          "description": "Land oder Länder mit Datum, z. B. Schweiz oder 03.05 Deutschland, 04.05 USA New York; „Inland“ für keine Auslandsreise"
+        },
         "meals": {
           "name": "Gestellte Mahlzeiten",
           "description": "08.01 FA, 09.01 M"
@@ -225,6 +233,10 @@
         "lodging": {
           "name": "Hotelkosten",
           "description": "Betrag und Hinweis, z. B. 189,90 Hotel Mercure, RE 4711"
+        },
+        "countries": {
+          "name": "Länder",
+          "description": "Land oder Länder mit Datum, z. B. Schweiz oder 03.05 Deutschland, 04.05 USA New York; „Inland“ für keine Auslandsreise"
         },
         "meals": {
           "name": "Mahlzeiten",

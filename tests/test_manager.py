@@ -573,7 +573,7 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))                      # BOM: Excel erkennt UTF-8
         text = raw.decode("utf-8-sig")
         self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;1;14,00;100;30,00;0,00;44,00", text)
-        self.assertIn("Summe;;;;;;28,00;100;30,00;0,00;58,00", text)
+        self.assertIn("Summe;;;;;;28,00;100;30,00;0,00;58,00;", text)
         note = self.last_notify()
         self.assertEqual(note["title"], "Reisekosten: Übersicht März 2026")
         self.assertIn("2 Reisen, Summe 58,00 EUR", note["message"])
@@ -600,7 +600,7 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await self.m.async_export(2026, 3, ("csv",))
         text = Path(self.tmp, "reisekosten", "Reisekostenuebersicht_2026-03.csv").read_text(encoding="utf-8-sig")
         self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;;;;;;44,00", text)   # keine Aufschlüsselung
-        self.assertIn("Summe;;;;;;;;;;58,00", text)
+        self.assertIn("Summe;;;;;;;;;;58,00;", text)
 
     async def test_export_buttons_use_previous_month_and_current_year(self):
         await self._two_trips()
@@ -687,6 +687,43 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await self.m._on_action(Event({"action": f"RK_{pid}|lodging|none"}))               # Knopf „Keine“
         self.assertEqual(self.m.data["pending"][pid]["lodging"], "0")
 
+    def enable_foreign(self, on=True):
+        self.m.entry = types.SimpleNamespace(data={**Entry.data, "ask_foreign_trips": on}, options={})
+
+    async def test_country_question_is_off_by_default(self):
+        await self.two_day_trip()
+        self.assertNotEqual(self.last_notify()["title"], "Reisekosten: Land")
+
+    async def test_country_question_uses_foreign_rates(self):
+        self.enable_foreign()
+        self.person("not_home", utc(2, 7, 0))
+        self.person("home", utc(3, 18, 0))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        self.assertTrue(await self.answer("name", "Wien"))
+        note = self.last_notify()
+        self.assertEqual(note["title"], "Reisekosten: Land")
+        self.assertEqual(note["data"]["actions"][-1]["title"], "Inland")
+        self.assertFalse(await self.answer("country", "Atlantis"))                         # unbekannt: Rückfrage mit Fehler
+        self.assertIn("kenne ich nicht", self.last_notify()["message"])
+        self.assertTrue(await self.answer("country", "Österreich"))
+        for step, text in (("purpose", "Kurs"), ("km", "-"), ("overnight", "yes"), ("meals", "-")):
+            self.assertTrue(await self.answer(step, text), step)
+        trip = self.m.data["trips"][0]
+        self.assertEqual(trip["total"], "66")                                               # 33 + 33 statt 14 + 14
+        self.assertEqual(trip["data"]["countries"][0][1], "Österreich")
+
+    async def test_country_inland_button_means_domestic(self):
+        self.enable_foreign()
+        self.person("not_home", utc(2, 7, 0))
+        self.person("home", utc(3, 18, 0))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "Bochum")
+        pid = next(iter(self.m.data["pending"]))
+        await self.m._on_action(Event({"action": f"RK_{pid}|country|none"}))
+        self.assertEqual(self.m.data["pending"][pid]["countries"], [])
+
     async def two_day_trip_on(self, day):
         self.person("not_home", utc(day, 7, 0))
         self.person("home", utc(day + 1, 18, 0))
@@ -704,7 +741,7 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         result = await self.m.async_export(2026, 3, ("csv",))
         text = Path(self.tmp, "reisekosten", result["files"][0]).read_text(encoding="utf-8-sig")
         self.assertIn(";2;28,00;0;0,00;100,00;128,00", text)
-        self.assertIn("Summe;;;;;;28,00;0;0,00;100,00;128,00", text)
+        self.assertIn("Summe;;;;;;28,00;0;0,00;100,00;128,00;", text)
 
 
 if __name__ == "__main__":
