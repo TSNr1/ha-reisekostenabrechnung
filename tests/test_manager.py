@@ -713,6 +713,56 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trip["total"], "66")                                               # 33 + 33 statt 14 + 14
         self.assertEqual(trip["data"]["countries"][0][1], "Österreich")
 
+    def geo(self, iso, when):
+        st = State("sensor.geo", "Adresse", when, "geo")
+        st.attributes = {"iso_country_code": iso}
+        old = self.hass._states.get("sensor.geo")
+        self.hass._states["sensor.geo"] = st
+        self.m._on_geo(Event({"new_state": st, "old_state": old}))
+
+    def enable_geo(self):
+        self.m.entry = types.SimpleNamespace(
+            data={**Entry.data, "ask_foreign_trips": True, "geo_sensor": "sensor.geo"}, options={})
+
+    async def finish_trip(self):
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        return next(iter(self.m.data["pending"].values()))
+
+    async def test_country_suggestion_from_location_while_away(self):
+        self.enable_geo()
+        self.geo("DE", utc(2, 6, 0))
+        self.person("not_home", utc(2, 7, 0))
+        self.geo("DE", utc(2, 7, 1))
+        self.geo("AT", utc(3, 12, 0))
+        self.geo("DE", utc(4, 17, 30))                                  # zurück in Deutschland
+        self.person("home", utc(4, 18, 0))
+        await self.finish_trip()
+        pid = next(iter(self.m.data["pending"]))
+        self.assertEqual(self.m.data["suggest"][pid]["country"], "02.03. Deutschland, 03.03. Österreich")
+        self.assertNotIn("geo_track", self.m.data)
+
+    async def test_whole_trip_abroad_suggests_single_country(self):
+        self.enable_geo()
+        self.geo("DE", utc(2, 6, 0))
+        self.person("not_home", utc(2, 7, 0))
+        self.geo("CH", utc(2, 14, 0))
+        self.geo("DE", utc(3, 17, 0))
+        self.person("home", utc(3, 18, 0))
+        await self.finish_trip()
+        pid = next(iter(self.m.data["pending"]))
+        self.assertEqual(self.m.data["suggest"][pid]["country"], "Schweiz")   # Heimreisetag: letzter Ort im Ausland
+
+    async def test_no_location_suggestion_for_domestic_trip(self):
+        self.enable_geo()
+        self.geo("DE", utc(2, 6, 0))
+        self.person("not_home", utc(2, 7, 0))
+        self.geo("DE", utc(3, 12, 0))
+        self.person("home", utc(3, 18, 0))
+        await self.finish_trip()
+        pid = next(iter(self.m.data["pending"]))
+        self.assertNotIn("country", self.m.data.get("suggest", {}).get(pid, {}))
+
     async def test_country_inland_button_means_domestic(self):
         self.enable_foreign()
         self.person("not_home", utc(2, 7, 0))

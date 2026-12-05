@@ -26,7 +26,7 @@ from .const import (
 from .core.calendar_match import pick_event
 from .core.engine import Accounts, Meta, build_statement, fmt_money
 from .core.foreign import (
-    INLAND, country_from_iso, parse_countries, suggest_from_text,
+    INLAND, country_from_iso, countries_to_text, parse_countries, suggest_from_text,
 )
 from .core.rules import rules_for
 from .core.summary import (
@@ -129,6 +129,9 @@ class ReisekostenManager:
         person = self.cfg[CONF_PERSON]
         self._unsubs.append(async_track_state_change_event(self.hass, [person], self._on_person))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_action))
+        if self.ask_foreign and self.cfg.get(CONF_GEO_SENSOR):
+            self._unsubs.append(async_track_state_change_event(
+                self.hass, [self.cfg[CONF_GEO_SENSOR]], self._on_geo))
 
         state = self.hass.states.get(person)
         if self.data.get("away_since") and state is not None and self._is_home(state):
@@ -316,6 +319,32 @@ class ReisekostenManager:
         else:
             self._on_leave(new.last_changed, self._base(event.data.get("old_state")) or None)
 
+    def _geo_country(self) -> str | None:
+        """Land laut Standort-Sensor (Attribut iso_country_code der Companion-App) oder None."""
+        entity = self.cfg.get(CONF_GEO_SENSOR)
+        state = self.hass.states.get(entity) if entity else None
+        attrs = getattr(state, "attributes", None) or {}
+        code = attrs.get("iso_country_code") or attrs.get("country_code")
+        return country_from_iso(code, dt_util.now().year)
+
+    def _geo_record(self, when: datetime | None = None) -> None:
+        """Merkt das Land des Sensors für den Kalendertag, solange du unterwegs bist: [zuletzt, zuletzt im Ausland]."""
+        if not self.data.get("away_since") or not self.ask_foreign:
+            return
+        name = self._geo_country()
+        if not name:
+            return
+        day = dt_util.as_local(when or dt_util.now()).date().isoformat()
+        track = self.data.setdefault("geo_track", {})
+        foreign = name if name != INLAND else (track.get(day) or [None, None])[1]
+        track[day] = [name, foreign]
+
+    @callback
+    def _on_geo(self, event: Event[EventStateChangedData]) -> None:
+        new = event.data["new_state"]
+        if new is not None:
+            self._geo_record(new.last_changed)
+
     def _cancel_arrival(self) -> None:
         if self._arrival_timer:
             self._arrival_timer()
@@ -340,6 +369,8 @@ class ReisekostenManager:
             self.data["away_since"] = dt_util.as_utc(when).isoformat()
             self.data["away_from"] = origin
             self.data["odo_start"] = self._odometer()
+            self.data["geo_track"] = {}
+            self._geo_record(when)
             self.hass.async_create_task(self._save())
 
     def _schedule_arrival(self, when: datetime, at: str | None = None) -> None:
@@ -384,6 +415,7 @@ class ReisekostenManager:
                 await self._save()
                 return
             self._remember_km(p, odo_start)
+            self._remember_country_from_location(p)
             await self._advance(p)
 
     def _remember_km(self, p: Pending, odo_start: float | None) -> None:
@@ -622,7 +654,6 @@ class ReisekostenManager:
 
     async def _remember_suggestion(self, p: Pending) -> None:
         """Sucht in den gewählten Kalendern nach einem Termin zur Reise (Vorschlag für Ziel/Zweck)."""
-        self._remember_country_from_location(p)
         calendars = self.cfg.get(CONF_CALENDARS) or []
         if not calendars or (p.name is not None and p.purpose is not None and p.countries is not None):
             return
@@ -655,17 +686,35 @@ class ReisekostenManager:
         return None
 
     def _remember_country_from_location(self, p: Pending) -> None:
-        """Vorschlag aus dem Standort-Sensor (Companion-App „Geocoded Location“, Attribut iso_country_code)."""
-        entity = self.cfg.get(CONF_GEO_SENSOR)
-        if not self.ask_foreign or not entity:
+        """Ländervorschlag aus den Standorten, die der Sensor unterwegs gemeldet hat (je Tag das letzte Land)."""
+        track = self.data.pop("geo_track", None) or {}
+        if not self.ask_foreign or not self.cfg.get(CONF_GEO_SENSOR) or not track:
             return
-        state = self.hass.states.get(entity)
-        attrs = getattr(state, "attributes", None) or {}
-        code = attrs.get("iso_country_code") or attrs.get("country_code")
-        name = country_from_iso(code, p.end.year)
-        if name and name != INLAND:
-            self.data.setdefault("suggest", {}).setdefault(p.id, {})["country"] = name
-            self._geo_suggested.add(p.id)
+        days, day, per_day = [], p.start.date(), []
+        while day <= p.end.date():
+            days.append(day)
+            day += timedelta(days=1)
+        known = {d: track.get(d.isoformat()) for d in days}
+        first = next((v for v in known.values() if v), None)
+        current = first[0] if first else INLAND
+        for d in days:
+            v = known[d]
+            if v:
+                # Heimreisetag zählt nach dem letzten Aufenthaltsort im Ausland (Abreisetag-Regel)
+                current = v[1] if d == days[-1] and v[1] else v[0]
+                if d == days[-1] and not v[1] and per_day and per_day[-1] != INLAND:
+                    current = per_day[-1]
+            per_day.append(current)
+        entries, last = [], None
+        for d, name in zip(days, per_day):
+            if name != last:
+                entries.append([d.isoformat(), name, "*", ""])
+                last = name
+        if all(e[1] == INLAND for e in entries):
+            return
+        text = entries[0][1] if len(entries) == 1 else countries_to_text(entries)
+        self.data.setdefault("suggest", {}).setdefault(p.id, {})["country"] = text
+        self._geo_suggested.add(p.id)
 
     def _output(self) -> Path:
         """Zielordner der PDFs (Standard: <config>/reisekosten; absolute Pfade bleiben absolut)."""
