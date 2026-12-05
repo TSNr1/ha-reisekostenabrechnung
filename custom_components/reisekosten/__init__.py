@@ -23,8 +23,9 @@ SERVICE_DISCARD = "discard"
 SERVICE_DELETE = "delete_trip"
 SERVICE_REGENERATE = "regenerate"
 SERVICE_LIST = "list_trips"
+SERVICE_EXPORT = "export_summary"
 ALL_SERVICES = (SERVICE_ADD_TRIP, SERVICE_ANSWER, SERVICE_DISCARD, SERVICE_DELETE,
-                SERVICE_REGENERATE, SERVICE_LIST)
+                SERVICE_REGENERATE, SERVICE_LIST, SERVICE_EXPORT)
 
 ADD_TRIP_SCHEMA = vol.Schema({
     vol.Required("start"): cv.datetime,
@@ -52,15 +53,21 @@ REGENERATE_SCHEMA = vol.Schema({
     vol.Optional("km_car"): vol.Coerce(float),
     vol.Optional("meals"): cv.string,
 })
+EXPORT_SCHEMA = vol.Schema({
+    vol.Optional("year"): vol.All(vol.Coerce(int), vol.Range(min=2000, max=2100)),
+    vol.Optional("month"): vol.All(vol.Coerce(int), vol.Range(min=1, max=12)),
+    vol.Optional("format", default="both"): vol.In(["both", "pdf", "csv"]),
+})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = ReisekostenManager(hass, entry)
     await manager.async_start()
     if not hass.data.setdefault(f"{DOMAIN}_view", False):       # nur einmal registrieren
-        from .pdf_view import ReisekostenPdfView
+        from .pdf_view import ReisekostenExportView, ReisekostenPdfView
 
         hass.http.register_view(ReisekostenPdfView(hass))
+        hass.http.register_view(ReisekostenExportView(hass))
         hass.data[f"{DOMAIN}_view"] = True
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager
 
@@ -95,12 +102,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def list_trips(call: ServiceCall) -> dict:
         return {"trips": manager.list_trips()}
 
+    async def export_summary(call: ServiceCall) -> dict:
+        d = call.data
+        year = d.get("year") or dt_util.now().year          # ohne Monat: ganzes Jahr
+        formats = ("pdf", "csv") if d["format"] == "both" else (d["format"],)
+        return await manager.async_export(year, d.get("month"), formats)
+
     hass.services.async_register(DOMAIN, SERVICE_ADD_TRIP, add_trip, schema=ADD_TRIP_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ANSWER, answer, schema=ANSWER_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_DISCARD, discard, schema=DISCARD_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_DELETE, delete_trip, schema=DELETE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REGENERATE, regenerate, schema=REGENERATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_LIST, list_trips, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, SERVICE_EXPORT, export_summary, schema=EXPORT_SCHEMA,
+                                 supports_response=SupportsResponse.OPTIONAL)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

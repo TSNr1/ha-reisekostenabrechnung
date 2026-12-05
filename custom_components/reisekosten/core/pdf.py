@@ -165,3 +165,70 @@ def render_pdf(st: Statement, path: str | Path) -> Path:
         _footer(c, st, 2, pages)
     c.save()
     return path
+
+
+def render_summary_pdf(summary, path: str | Path) -> Path:
+    """Monats- bzw. Jahresübersicht: eine Zeile je Abrechnung, mit Summen. Querformat, mehrere Seiten möglich."""
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib.pagesizes import landscape
+    from reportlab.platypus import SimpleDocTemplate, Spacer
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    page_w, page_h = landscape(A4)
+
+    def footer(c: canvas.Canvas, doc) -> None:
+        c.saveState()
+        c.setFont("Helvetica", 8)
+        c.drawString(15 * mm, 9 * mm, f"Reisekostenübersicht {summary.label}")
+        c.drawCentredString(page_w / 2, 9 * mm, f"Seite {doc.page}")
+        c.drawRightString(page_w - 15 * mm, 9 * mm, "Erstellt mit Home Assistant")
+        c.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=15 * mm, rightMargin=15 * mm,
+                            topMargin=15 * mm, bottomMargin=18 * mm, title=f"Reisekostenübersicht {summary.label}",
+                            author=summary.person)
+    head = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=16, leading=20)
+    sub = ParagraphStyle("sub", parent=BODY, fontSize=10, leading=13)
+    cell = ParagraphStyle("cell", parent=BODY, fontSize=8.5, leading=10.5)
+    story = [Paragraph(f"Reisekostenübersicht {escape(summary.label)}", head),
+             Paragraph(escape(" · ".join(x for x in (summary.person, summary.company) if x)), sub),
+             Spacer(1, 5 * mm)]
+
+    def money(v):
+        return "-" if v is None else fmt_money(v)
+
+    data = [["Nr.", "Zeitraum", "Reise / Zweck", "Tage", "Verpflegung", "Fahrtkosten", "Summe"]]
+    for r in summary.rows:
+        text = escape(r.name or "")
+        if r.purpose:
+            text += f"<br/><font size=7.5 color='#555555'>{escape(r.purpose)}</font>"
+        zeitraum = (f"{r.start:%d.%m.%y}" if r.start.date() == r.end.date()
+                    else f"{r.start:%d.%m.%y} - {r.end:%d.%m.%y}")
+        data.append([r.number, zeitraum, Paragraph(text, cell), "" if r.days is None else str(r.days),
+                     money(r.per_diem), money(r.km_amount), fmt_money(r.total)])
+    gaps = summary.has_gaps          # Teilsummen wären neben der Gesamtsumme irreführend
+    data.append(["", "", f"Summe ({len(summary.rows)} Reisen)", "", "-" if gaps else fmt_money(summary.per_diem_total),
+                 "-" if gaps else fmt_money(summary.km_amount_total), fmt_money(summary.total)])
+    table = Table(data, colWidths=[20 * mm, 42 * mm, 104 * mm, 14 * mm, 28 * mm, 28 * mm, 28 * mm], repeatRows=1)
+    last = len(data) - 1
+    table.setStyle(TableStyle([
+        ("FONT", (0, 0), (-1, -1), "Helvetica", 8.5),
+        ("FONT", (0, last), (-1, last), "Helvetica-Bold", 9),
+        ("BACKGROUND", (0, 0), (-1, 0), GRAY),
+        ("BACKGROUND", (0, last), (-1, last), LIGHT),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#555555")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (3, 0), (-1, -1), "RIGHT"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+    if summary.has_gaps:
+        story.append(Spacer(1, 3 * mm))
+        story.append(Paragraph("Für Abrechnungen mit „-“ liegt keine Aufschlüsselung vor "
+                               "(ältere Version oder geänderte Sätze); die Summe entspricht der ausgestellten Abrechnung.",
+                               ParagraphStyle("note", parent=SMALL, textColor=colors.HexColor("#555555"))))
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return path

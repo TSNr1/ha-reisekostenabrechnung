@@ -108,6 +108,13 @@
         "skr04": "SKR04",
         "custom": "Eigene Konten (unter „Rechtliche Vorgaben“ eintragen)"
       }
+    },
+    "export_format": {
+      "options": {
+        "both": "PDF und CSV",
+        "pdf": "Nur PDF",
+        "csv": "Nur CSV"
+      }
     }
   },
   "services": {
@@ -216,6 +223,24 @@
     "list_trips": {
       "name": "Abrechnungen auflisten",
       "description": "Gibt alle erstellten Abrechnungen mit Nummer, Zeitraum und Betrag zurück."
+    },
+    "export_summary": {
+      "name": "Monats- oder Jahresübersicht erstellen",
+      "description": "Erzeugt eine Übersicht aller Abrechnungen eines Monats oder Jahres als PDF und/oder CSV und schickt den Link aufs Handy. Ohne Jahr gilt das laufende Jahr, ohne Monat das ganze Jahr.",
+      "fields": {
+        "year": {
+          "name": "Jahr",
+          "description": ""
+        },
+        "month": {
+          "name": "Monat (leer = ganzes Jahr)",
+          "description": ""
+        },
+        "format": {
+          "name": "Format",
+          "description": ""
+        }
+      }
     }
   },
   "entity": {
@@ -282,6 +307,12 @@
       },
       "btn_resend": {
         "name": "Offene Frage erneut senden"
+      },
+      "btn_export_month": {
+        "name": "Übersicht Vormonat erstellen"
+      },
+      "btn_export_year": {
+        "name": "Übersicht laufendes Jahr erstellen"
       }
     }
   }

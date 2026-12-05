@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.14.0]
+### Neu
+- **Monats- und Jahresübersicht als Export.** Alle Abrechnungen eines Monats oder Jahres lassen sich als PDF (Querformat, mit Summenzeile) und als CSV für Steuerberater oder Buchhaltung ausgeben. Die CSV nutzt Semikolon, Dezimalkomma und UTF-8 mit BOM und öffnet in Excel direkt richtig. Eine Reise zählt in den Monat, in dem sie endet.
+- Auslösen per **Knopf** (*Übersicht Vormonat erstellen*, *Übersicht laufendes Jahr erstellen*) oder per Dienst `reisekosten.export_summary` (`year`, `month`, `format`). Der Link kommt als Benachrichtigung aufs Handy, die Dateien liegen neben den Abrechnungen und werden bei aktivem Upload auch nach OneDrive kopiert.
+- Maßgeblich ist die Summe der bereits ausgestellten Abrechnungen. Lässt sich eine ältere Reise mit den heutigen Sätzen nicht identisch nachrechnen, erscheint nur ihre Summe ohne Aufschlüsselung, mit Hinweis im PDF.
+### Hinweise
+- Nach dem Update Home Assistant neu starten.
+
 ## [0.13.0]
 ### Neu
 - **Erinnerung an offene Fragen.** Bisher kam jede Rückfrage nur einmal aufs Handy; wurde sie übersehen, blieb die Reise unbegrenzt offen. Jetzt erinnert die Integration standardmäßig 3-mal im Abstand von 3 Stunden und danach alle 24 Stunden, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung und nennt, seit wann die Reise offen ist. Nach jeder Antwort beginnt der Zeitraum für die nächste Frage neu.

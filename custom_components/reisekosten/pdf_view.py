@@ -8,7 +8,8 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, PDF_VIEW_URL
+from .const import DOMAIN, EXPORT_VIEW_URL, PDF_VIEW_URL
+from .core.summary import FILE_PATTERN
 
 
 class ReisekostenPdfView(HomeAssistantView):
@@ -30,4 +31,27 @@ class ReisekostenPdfView(HomeAssistantView):
                 return web.FileResponse(path, headers={
                     "Content-Type": "application/pdf",
                     "Content-Disposition": f'inline; filename="{path.name}"'})
+        raise web.HTTPNotFound()
+
+
+class ReisekostenExportView(HomeAssistantView):
+    """Monats- und Jahresübersichten (PDF/CSV), ebenfalls nur mit Anmeldung oder signiertem Link."""
+
+    url = EXPORT_VIEW_URL
+    name = "api:reisekosten:export"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, filename: str) -> web.StreamResponse:
+        if not FILE_PATTERN.match(filename):           # nur Übersichtsdateien, keine freien Pfade
+            raise web.HTTPNotFound()
+        for manager in list(self.hass.data.get(DOMAIN, {}).values()):
+            path = manager._output() / filename
+            if await self.hass.async_add_executor_job(path.is_file):
+                kind = "application/pdf" if filename.endswith(".pdf") else "text/csv; charset=utf-8"
+                disposition = "inline" if filename.endswith(".pdf") else "attachment"
+                return web.FileResponse(path, headers={
+                    "Content-Type": kind, "Content-Disposition": f'{disposition}; filename="{filename}"'})
         raise web.HTTPNotFound()

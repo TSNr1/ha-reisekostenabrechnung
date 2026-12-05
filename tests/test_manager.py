@@ -78,7 +78,8 @@ def _install_stub():
         import voluptuous  # noqa: F401
     except ImportError:
         mod("voluptuous", Schema=lambda x: x, Required=lambda k, **kw: k, Optional=lambda k, **kw: k,
-            Coerce=lambda t: t, In=lambda x: x, Invalid=ValueError)
+            Coerce=lambda t: t, In=lambda x: x, All=lambda *a: a[0], Range=lambda **kw: None,
+            Invalid=ValueError)
     cv = mod("homeassistant.helpers.config_validation", datetime=lambda v: v, string=str, boolean=bool)
     sys.modules["homeassistant.helpers"].config_validation = cv
     return State, Event, Store, timers
@@ -510,10 +511,6 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await TIMERS[0][1](None)
         self.assertEqual(self.hass.calls[-1][:2], ("persistent_notification", "create"))
 
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
     async def _tick_at(self, when):
         mgr.dt_util.now = lambda: when
         await self.m._remind_tick()
@@ -557,3 +554,63 @@ if __name__ == "__main__":
         await self._tick_at(datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN))
         self.assertEqual(self.reminders(), [])
 
+
+    async def _two_trips(self):
+        await self.go((7, 0), (18, 30))
+        await self.finish("100")                       # 14 + 100 km x 0,30 = 44,00
+        await self.go((7, 0), (18, 30), d=3)
+        await self.finish("-")                         # 14,00
+
+    async def test_export_month_writes_pdf_and_csv_and_notifies(self):
+        await self._two_trips()
+        result = await self.m.async_export(2026, 3)
+        self.assertEqual((result["count"], result["total"]), (2, "58.00"))
+        self.assertEqual(result["files"], ["Reisekostenuebersicht_2026-03.pdf", "Reisekostenuebersicht_2026-03.csv"])
+        out = Path(self.tmp, "reisekosten")
+        self.assertTrue((out / result["files"][0]).read_bytes().startswith(b"%PDF"))
+        raw = (out / result["files"][1]).read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))                      # BOM: Excel erkennt UTF-8
+        text = raw.decode("utf-8-sig")
+        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;1;14,00;100;30,00;44,00", text)
+        self.assertIn("Summe;;;;;;28,00;100;30,00;58,00", text)
+        note = self.last_notify()
+        self.assertEqual(note["title"], "Reisekosten: Übersicht März 2026")
+        self.assertIn("2 Reisen, Summe 58,00 EUR", note["message"])
+        self.assertIn("/api/reisekosten/export/Reisekostenuebersicht_2026-03.pdf?authSig=test", note["data"]["url"])
+        action = note["data"]["actions"][0]
+        self.assertEqual((action["action"], action["title"]), ("URI", "CSV"))
+        self.assertIn("Reisekostenuebersicht_2026-03.csv", action["uri"])
+
+    async def test_export_year_single_format_and_empty_period(self):
+        await self._two_trips()
+        result = await self.m.async_export(2026, None, ("csv",))
+        self.assertEqual(result["files"], ["Reisekostenuebersicht_2026.csv"])
+        self.assertNotIn("actions", self.last_notify()["data"])               # nur eine Datei: kein zweiter Knopf
+        empty = await self.m.async_export(2026, 4)
+        self.assertEqual((empty["count"], empty["files"]), (0, []))
+        self.assertIn("keine Abrechnungen", self.last_notify()["message"])
+        self.assertFalse(Path(self.tmp, "reisekosten", "Reisekostenuebersicht_2026-04.pdf").exists())
+        with self.assertRaises(ValueError):
+            await self.m.async_export(2026, 13)
+
+    async def test_export_uses_the_issued_total_when_rules_changed_later(self):
+        await self._two_trips()
+        self.m.entry = types.SimpleNamespace(data=Entry.data, options={"rules": {"p8": "20"}})
+        await self.m.async_export(2026, 3, ("csv",))
+        text = Path(self.tmp, "reisekosten", "Reisekostenuebersicht_2026-03.csv").read_text(encoding="utf-8-sig")
+        self.assertIn("2026001;02.03.2026 07:00;02.03.2026 18:30;A;B;;;;;44,00", text)   # keine Aufschlüsselung
+        self.assertIn("Summe;;;;;;;;;58,00", text)
+
+    async def test_export_buttons_use_previous_month_and_current_year(self):
+        await self._two_trips()
+        mgr.dt_util.now = lambda: datetime(2026, 4, 2, 9, 0, tzinfo=BERLIN)
+        await self.m.async_export_last_month()                               # April -> März
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Übersicht März 2026")
+        await self.m.async_export_this_year()
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Übersicht 2026")
+        mgr.dt_util.now = lambda: datetime(2027, 1, 2, 9, 0, tzinfo=BERLIN)
+        await self.m.async_export_last_month()                               # Januar -> Dezember Vorjahr: leer
+        self.assertIn("Dezember 2026", self.last_notify()["message"])
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

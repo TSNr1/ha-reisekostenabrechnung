@@ -18,7 +18,7 @@ from .const import (
     ACC_CONTRA, ACC_KM, ACC_PAYMENT, ACC_PER_DIEM, ACTION_PREFIX, ARRIVAL_DEBOUNCE_SECONDS,
     CONF_CALENDARS, CONF_CITY, CONF_COMPANY, CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE,
     ACCOUNT_TABLE, ACTIVITY_EMPLOYEE, ACTIVITY_SELF, CONF_CHART, CONF_EMPLOYMENT, CONF_ODOMETER,
-    CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY,
+    CONF_WORK_ZONE, DEFAULT_ZONE, DOMAIN, OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE, ONEDRIVE_FOLDER, OUTPUT_SUBDIR, PDF_VIEW_URL, STORAGE_KEY, EXPORT_VIEW_URL,
     STORAGE_VERSION,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
     OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
@@ -26,12 +26,26 @@ from .const import (
 from .core.calendar_match import pick_event
 from .core.engine import Accounts, Meta, build_statement, fmt_money
 from .core.rules import rules_for
+from .core.summary import (
+    FILE_PREFIX, Summary, SummaryRow, in_period, period_key, render_csv, row_from_statement,
+)
 from .core.wizard import (
     Pending, apply_answer, meals_to_text, next_step, parse_km, parse_meals, qualifies, qualifies_span,
     to_trip,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _render_summary(summary: Summary, path: Path, kind: str) -> Path:
+    """Läuft im Executor: schreibt die Übersicht als PDF oder CSV (Excel-freundlich mit BOM)."""
+    if kind == "pdf":
+        from .core.pdf import render_summary_pdf
+
+        return render_summary_pdf(summary, path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_csv(summary), encoding="utf-8-sig", newline="")
+    return path
 
 
 def _render(statement, path: Path) -> Path:
@@ -203,7 +217,9 @@ class ReisekostenManager:
 
     def signed_link(self, number: str, hours: int = 24 * 7) -> str | None:
         """Befristeter, signierter Link zur PDF (öffnet ohne weitere Anmeldung, läuft nach `hours` ab)."""
-        path = PDF_VIEW_URL.format(number=number)
+        return self._sign(PDF_VIEW_URL.format(number=number), hours)
+
+    def _sign(self, path: str, hours: int) -> str | None:
         try:
             from homeassistant.components.http.auth import async_sign_path
 
@@ -586,7 +602,8 @@ class ReisekostenManager:
         custom = str(self.entry.options.get(OPT_OUTPUT_DIR) or "").strip()
         return Path(self.hass.config.path(custom)) if custom else Path(self.hass.config.path(*OUTPUT_SUBDIR))
 
-    async def _onedrive(self, filename: str, data: bytes | None = None, delete: bool = False) -> str | None:
+    async def _onedrive(self, filename: str, data: bytes | None = None, delete: bool = False,
+                        content_type: str = "application/pdf") -> str | None:
         """Datei im App-Ordner der HA-OneDrive-Integration ablegen oder löschen. None = ok, sonst Fehlertext."""
         try:
             from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -607,7 +624,7 @@ class ReisekostenManager:
                 resp = await web.delete(url, headers=headers)
                 ok = (200, 204, 404)
             else:
-                resp = await web.put(url, data=data, headers={**headers, "Content-Type": "application/pdf"})
+                resp = await web.put(url, data=data, headers={**headers, "Content-Type": content_type})
                 ok = (200, 201)
             if resp.status not in ok:
                 return f"OneDrive antwortete mit Status {resp.status}."
@@ -665,6 +682,82 @@ class ReisekostenManager:
         await self._save()
         await self._announce(p, number, statement, path, link, extra)
         _LOGGER.info("Reisekostenabrechnung %s erstellt: %s", number, path)
+
+    # ------------------------------------------------------------------ Übersicht (Monat / Jahr)
+    def _summary(self, year: int, month: int | None) -> Summary:
+        """Zeilen für alle Abrechnungen, die im Zeitraum enden. Die ausgestellte Summe bleibt maßgeblich."""
+        cfg = self.cfg
+        rows: list[SummaryRow] = []
+        for t in sorted(self.data["trips"], key=lambda x: x["start"]):
+            start, end = datetime.fromisoformat(t["start"]), datetime.fromisoformat(t["end"])
+            if not in_period(end, year, month):
+                continue
+            total = Decimal(t["total"])
+            row = None
+            if t.get("data"):
+                try:
+                    p = Pending.from_dict(t["data"])
+                    st = build_statement(to_trip(p), self._meta(p, t["number"]), self.rules(p.end.year))
+                    row = row_from_statement(t["number"], st, total)
+                except Exception:  # noqa: BLE001 - die Übersicht soll an einer Reise nicht scheitern
+                    _LOGGER.debug("Aufschlüsselung für %s nicht möglich", t["number"], exc_info=True)
+            rows.append(row or SummaryRow(number=t["number"], start=start, end=end, name=t.get("name") or "",
+                                          purpose=t.get("purpose") or "", total=total))
+        return Summary(year=year, month=month, person=cfg.get(CONF_NAME, ""), company=cfg.get(CONF_COMPANY, ""),
+                       rows=rows)
+
+    async def async_export(self, year: int, month: int | None = None,
+                           formats: tuple[str, ...] = ("pdf", "csv")) -> dict[str, Any]:
+        """Übersicht als PDF und/oder CSV erzeugen, optional nach OneDrive kopieren, Link aufs Handy schicken."""
+        if month is not None and not 1 <= month <= 12:
+            raise ValueError("Der Monat muss zwischen 1 und 12 liegen")
+        async with self._lock:
+            summary = self._summary(year, month)
+        if not summary.rows:
+            await self._notify("Reisekosten: Übersicht", f"Für {summary.label} gibt es keine Abrechnungen.",
+                               {"tag": "rk_export"})
+            return {"count": 0, "total": "0.00", "files": []}
+        base = f"{FILE_PREFIX}{period_key(year, month)}"
+        out = self._output()
+        files: dict[str, Path] = {}
+        for kind in formats:
+            path = out / f"{base}.{kind}"
+            await self.hass.async_add_executor_job(_render_summary, summary, path, kind)
+            files[kind] = path
+        errors = []
+        if self.entry.options.get(OPT_UPLOAD_ONEDRIVE):
+            for kind, path in files.items():
+                data = await self.hass.async_add_executor_job(path.read_bytes)
+                err = await self._onedrive(path.name, data=data,
+                                           content_type="application/pdf" if kind == "pdf" else "text/csv")
+                if err:
+                    errors.append(err)
+        extra = "\n" + "\n".join(errors) if errors else (
+            f"\nOneDrive: Apps/…/{ONEDRIVE_FOLDER}" if self.entry.options.get(OPT_UPLOAD_ONEDRIVE) else "")
+        message = (f"{len(summary.rows)} Reisen, Summe {fmt_money(summary.total)}."
+                   + ("" if len(files) == 1 else " Zum Öffnen tippen.") + extra)
+        data: dict[str, Any] = {"tag": "rk_export"}
+        links = {k: self._sign(EXPORT_VIEW_URL.format(filename=p.name), 24 * 7) for k, p in files.items()}
+        if any(links.values()):
+            first = next(k for k in files if links[k])
+            full = self.absolute_link(links[first])
+            data.update({"url": full, "clickAction": full})
+            more = [{"action": "URI", "title": k.upper(), "uri": self.absolute_link(v)}
+                    for k, v in links.items() if v and k != first]
+            if more:
+                data["actions"] = more
+        else:
+            message += f"\nGespeichert unter {out}"
+        await self._notify(f"Reisekosten: Übersicht {summary.label}", message, data)
+        return {"count": len(summary.rows), "total": str(summary.total), "files": [p.name for p in files.values()]}
+
+    async def async_export_last_month(self) -> None:
+        first = dt_util.now().replace(day=1)
+        prev = first - timedelta(days=1)
+        await self.async_export(prev.year, prev.month)
+
+    async def async_export_this_year(self) -> None:
+        await self.async_export(dt_util.now().year, None)
 
     # ------------------------------------------------------------------ Korrigieren / Löschen
     def list_trips(self) -> list[dict[str, Any]]:

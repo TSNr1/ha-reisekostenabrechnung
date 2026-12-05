@@ -108,6 +108,13 @@
         "skr04": "SKR04",
         "custom": "Own accounts (enter under \"Legal settings\")"
       }
+    },
+    "export_format": {
+      "options": {
+        "both": "PDF and CSV",
+        "pdf": "PDF only",
+        "csv": "CSV only"
+      }
     }
   },
   "services": {
@@ -216,6 +223,24 @@
     "list_trips": {
       "name": "List statements",
       "description": "Returns all statements with number, period and amount."
+    },
+    "export_summary": {
+      "name": "Create monthly or yearly summary",
+      "description": "Creates a summary of all statements of a month or year as PDF and/or CSV and sends the link to your phone. Without a year the current year is used, without a month the whole year.",
+      "fields": {
+        "year": {
+          "name": "Year",
+          "description": ""
+        },
+        "month": {
+          "name": "Month (empty = whole year)",
+          "description": ""
+        },
+        "format": {
+          "name": "Format",
+          "description": ""
+        }
+      }
     }
   },
   "entity": {
@@ -282,6 +307,12 @@
       },
       "btn_resend": {
         "name": "Resend open question"
+      },
+      "btn_export_month": {
+        "name": "Create summary for last month"
+      },
+      "btn_export_year": {
+        "name": "Create summary for this year"
       }
     }
   }

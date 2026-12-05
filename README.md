@@ -73,6 +73,14 @@ Bei „Eigene Konten“ gelten die Konten aus *Rechtliche Vorgaben und Konten* f
 ## Erinnerung an offene Fragen
 Wird eine Rückfrage nicht beantwortet, erinnert die Integration daran: standardmäßig **3-mal im Abstand von 3 Stunden**, danach **alle 24 Stunden**, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung (gleicher Tag) und nennt, seit wann die Reise offen ist. Sobald du eine Frage beantwortest und die nächste kommt, beginnt der Zeitraum neu. Abstand, Anzahl und der spätere Abstand lassen sich unter *Optionen → Grunddaten* ändern; **0 Stunden schaltet die Erinnerung aus**, und 0 beim späteren Abstand beendet sie nach den kurzen Erinnerungen. Nach einem Neustart von Home Assistant zählt der Ablauf wieder von vorn.
 
+## Monats- und Jahresübersicht
+Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
+
+- **Knöpfe:** *Übersicht Vormonat erstellen* und *Übersicht laufendes Jahr erstellen*.
+- **Dienst:** `reisekosten.export_summary` mit `year`, `month` und `format` (`both`, `pdf`, `csv`). Ohne Jahr gilt das laufende Jahr, ohne Monat das ganze Jahr. Der Dienst liefert Anzahl, Summe und Dateinamen als Antwort.
+
+Die Dateien liegen im selben Ordner wie die Abrechnungen (`Reisekostenuebersicht_2026-11.pdf`, `Reisekostenuebersicht_2026.csv`), werden bei aktivem Upload auch in OneDrive abgelegt und als signierter Link aufs Handy geschickt. Maßgeblich ist immer die Summe der bereits erstellten Abrechnungen: Lässt sich eine ältere Reise mit den heutigen Sätzen nicht mehr identisch nachrechnen, steht nur ihre Summe ohne Aufschlüsselung in der Übersicht, mit einem Hinweis im PDF.
+
 ## Einstellungen
 Optionen → *Grunddaten* (Person, Zone, Tätigkeit, Arbeitsstätte, Kontenrahmen, Kilometerzähler, Handy, Name/Firma/Adresse, Kalender, Speicherort, OneDrive, Erinnerung) und *Rechtliche Vorgaben und Konten*. Ein Gerätewechsel ist dort ohne Neueinrichtung möglich.
 
@@ -147,6 +155,7 @@ entities:
 - `reisekosten.regenerate` – Abrechnung mit gleicher Nummer neu erzeugen, optional mit korrigierten Angaben
 - `reisekosten.delete_trip` – Abrechnung samt PDF (und OneDrive-Kopie) löschen
 - `reisekosten.list_trips` – erstellte Abrechnungen auflisten
+- `reisekosten.export_summary` – Monats- oder Jahresübersicht als PDF/CSV erzeugen
 
 ## Geplant (Coming soon)
 Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste ohne Terminzusage; Reihenfolge und Umfang können sich ändern. Wünsche gern als [Issue](../../issues) melden.
@@ -158,7 +167,6 @@ Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste 
 
 **Danach**
 - **Eigene Dashboard-Karte** statt der Entitäten-Karten, mit Bearbeiten und PDF-Vorschau.
-- **Monats- und Jahresübersicht** als Export (CSV oder PDF) für Steuerberater oder Buchhaltung.
 - **Zweite Zone** (z. B. Betriebsstätte oder Kunde) und mehrere Personen pro Einrichtung.
 - **Test und Anpassungen für iPhone** (Benachrichtigungen und Eingabe sind bisher nur mit Android getestet).
 
