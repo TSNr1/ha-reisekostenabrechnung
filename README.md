@@ -84,7 +84,7 @@ Ist der Schalter an und gab es eine Übernachtung, fragt die Integration nach de
 - **Hinweise:** Der Betrag wird brutto als Gesamtbetrag gebucht, **Vorsteuer wird nicht ausgewiesen**. Ein im Zimmerpreis enthaltenes Frühstück gehört nicht in den Betrag; es wird über die Frage nach gestellten Mahlzeiten gekürzt. Wie das im Einzelfall zu behandeln ist, klärst du mit Steuerberater oder Arbeitgeber.
 
 ## Auslandsreisen (optional)
-Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Schalter *Auslandsreisen: nach dem Land der Reise fragen*; er ist standardmäßig **aus**. Ist er an, fragt die Integration auf dem Handy nach dem Land. Ein Vorschlag kommt aus Ort und Titel des Kalendertermins und, wenn du den Standort-Sensor der Companion-App (*Geocoded Location*) wählst, vom Standort bei der Rückkehr. *Inland* beendet die Frage.
+Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Schalter *Auslandsreisen: nach dem Land der Reise fragen*; er ist standardmäßig **aus**. Ist er an, fragt die Integration auf dem Handy nach dem Land. Ein Vorschlag kommt aus Ort und Titel des Kalendertermins und, wenn du den Standort-Sensor der Companion-App (*Geocoded Location*) wählst, vom Standort, den das Handy unterwegs je Tag meldet (Vorschlag mit Datum, z. B. `02.03. Deutschland, 03.03. Österreich`). *Inland* beendet die Frage.
 
 - **Ein Land:** einfach `Schweiz` oder `New York` antworten. Städte mit eigenem Satz (z. B. New York, Paris, London, Genf) werden erkannt, andere Städte rechnen mit dem Landessatz.
 - **Mehrere Länder mit Datum:** `04.05 Deutschland, 05.05 USA New York, 08.05 Österreich`. Ein Land gilt ab dem Datum bis zum nächsten Eintrag.

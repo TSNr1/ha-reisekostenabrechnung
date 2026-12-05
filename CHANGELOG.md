@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.1]
+### Behoben
+- **Ländervorschlag vom Standort funktionierte praktisch nie.** Der Standort-Sensor wurde erst bei der Rückkehr in die Home-Zone gelesen und meldete dann Deutschland. Jetzt beobachtet die Integration den Sensor, solange du unterwegs bist, und merkt sich je Kalendertag das letzte Land. Bei der Länderfrage kommt ein fertiger Vorschlag mit Datum, z. B. `02.03. Deutschland, 03.03. Österreich`, den du mit einem Tipp übernimmst.
+- Der Heimreisetag zählt nach dem letzten Aufenthaltsort im Ausland (Abreisetag-Regel des BMF), nicht nach Deutschland.
+### Hinweise
+- Reisen ganz im Inland bekommen weiterhin keinen Ländervorschlag. „Inland“ wird am Ländercode `DE` erkannt.
+- Der Vorschlag ist nur so genau wie die Standortmeldungen des Handys unterwegs; bei fehlendem Empfang kann ein Tag fehlen und wird dann vom Vortag übernommen. Bitte vor dem Übernehmen kurz prüfen.
+
 ## [0.16.0]
 ### Neu
 - **Auslandsreisen (optional).** Neuer Schalter *Auslandsreisen: nach dem Land der Reise fragen* (Einrichtung und *Optionen → Grunddaten*, standardmäßig **aus**). Ist er an, fragt die Integration auf dem Handy nach dem Land der Reise. Mehrere Länder sind mit Datum möglich, z. B. `04.05 Deutschland, 05.05 USA New York, 08.05 Österreich`. Mit *Inland* wird die Frage beendet.
