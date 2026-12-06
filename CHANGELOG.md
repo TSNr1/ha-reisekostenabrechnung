@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.4]
+### Neu
+- **Mehrere Fahrzeuge für den Kilometer-Vorschlag.** In den Optionen (*Grunddaten*) lassen sich jetzt mehrere Kilometerzähler-Sensoren wählen. Bei der Abfahrt merkt sich die Integration die Stände aller Sensoren; zur ersten Frage (nach der Wartezeit) liest sie sie erneut. Hat sich ein Zähler verändert, kommt seine Differenz als Vorschlag wie bisher. Haben sich mehrere verändert, zeigt die Kilometer-Frage die Kilometer je Fahrzeug und die Summe. Bei zwei Fahrzeugen gibt es die Knöpfe *Alle: x km* (addiert), *Nur <Fahrzeug 1>* und *Nur <Fahrzeug 2>*; bei drei oder mehr bleibt der Vorschlag die Summe, die Werte je Fahrzeug stehen im Text, und eine Auswahl tippst du selbst ein, weil Android höchstens drei Knöpfe zeigt. Als Name dient der Name des Sensors.
+- Bei mehreren Abwesenheiten am selben Tag werden die Kilometer je Fahrzeug addiert, auch wenn dabei verschiedene Fahrzeuge benutzt wurden.
+### Hinweise
+- **Bestehende Einstellungen mit einem Sensor funktionieren unverändert.** Ein beim Update gerade gespeicherter Abfahrtsstand wird dem ersten Sensor zugeordnet.
+- Wie bisher enthält der Vorschlag alle Fahrten zwischen Abfahrt und Rückkehr, auch private Wege und Fahrten anderer Personen mit demselben Auto. Welche Fahrzeuge und wie viele Kilometer zählen, entscheidest du bei der Frage.
+- Bei zwei bewegten Fahrzeugen entfällt am Handy der Knopf zum freien Eintippen; eine eigene Zahl lässt sich über das Dashboard-Feld *Antwort* eingeben.
+
 ## [0.17.3]
 ### Behoben
 - **Kilometer mehrerer Abwesenheiten am selben Tag werden addiert.** Bisher galt bei zusammengefassten Abwesenheiten (z. B. morgens zum Kunden, mittags heim, nachmittags zu einem anderen) nur die zuletzt gemessene Strecke, die erste ging verloren. Jetzt addiert die Integration die Teilstrecken des Reisetages aus dem Kilometerzähler. Das gilt auch, wenn die erste Abwesenheit allein noch keine Reise war.

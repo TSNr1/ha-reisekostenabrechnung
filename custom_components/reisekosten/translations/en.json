@@ -20,10 +20,11 @@
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
           "check_three_month_rule": "Check the three-month rule (no meal allowance after three months at the same address)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
-          "odometer": "Odometer sensor (optional, for mileage suggestions)"
+          "odometer": "Odometer sensor(s) (optional, for mileage suggestions; several vehicles possible)"
         },
         "data_description": {
-          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update."
+          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update.",
+          "odometer": "With several vehicles, choose all sensors. All readings are remembered when you leave; if more than one changed, the integration asks whether to add them up or count only one vehicle."
         }
       }
     }
@@ -63,11 +64,12 @@
           "ask_foreign_trips": "Foreign trips: ask for the country (per-diem rates from the BMF table)",
           "check_three_month_rule": "Check the three-month rule (no meal allowance after three months at the same address)",
           "geo_sensor": "Companion app location sensor (Geocoded Location) for country suggestions (optional)",
-          "odometer": "Odometer sensor (optional, for mileage suggestions)"
+          "odometer": "Odometer sensor(s) (optional, for mileage suggestions; several vehicles possible)"
         },
         "data_description": {
           "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update.",
-          "question_delay_minutes": "Gives the car time to report its odometer and gives you a moment after coming home. The odometer is read when the first question is asked."
+          "question_delay_minutes": "Gives the car time to report its odometer and gives you a moment after coming home. The odometer is read when the first question is asked.",
+          "odometer": "With several vehicles, choose all sensors. All readings are remembered when you leave; if more than one changed, the integration asks whether to add them up or count only one vehicle."
         }
       },
       "rules": {

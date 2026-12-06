@@ -101,8 +101,8 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
         vol.Required(CONF_CHECK_FRIST, default=bool(cur.get(CONF_CHECK_FRIST, True))): selector.BooleanSelector(),
         vol.Optional(CONF_GEO_SENSOR, description={"suggested_value": cur.get(CONF_GEO_SENSOR)}):
             _geo_selector(hass, cur.get(CONF_GEO_SENSOR)),
-        vol.Optional(CONF_ODOMETER, description={"suggested_value": cur.get(CONF_ODOMETER)}):
-            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+        vol.Optional(CONF_ODOMETER, description={"suggested_value": _as_list(cur.get(CONF_ODOMETER))}):
+            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", multiple=True)),
         vol.Required(CONF_NOTIFY, **_d(cur, CONF_NOTIFY)): selector.SelectSelector(
             selector.SelectSelectorConfig(options=notify, custom_value=True,
                                           mode=selector.SelectSelectorMode.DROPDOWN)),
@@ -114,6 +114,13 @@ def _general_schema(hass, cur: dict[str, Any], setup: bool = False) -> vol.Schem
             selector.EntitySelectorConfig(domain="calendar", multiple=True)),
     }
     return vol.Schema(fields)
+
+
+def _as_list(value: Any) -> list[str]:
+    """Der Kilometerzähler war früher ein einzelner Sensor (Text), jetzt eine Liste (mehrere Fahrzeuge)."""
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
 
 
 def _d(cur: dict[str, Any], key: str) -> dict[str, Any]:

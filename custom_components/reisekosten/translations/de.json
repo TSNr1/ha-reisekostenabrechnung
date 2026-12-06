@@ -20,10 +20,11 @@
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
           "check_three_month_rule": "Dreimonatsfrist prüfen (Verpflegungspauschale entfällt nach drei Monaten an derselben Adresse)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
-          "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
+          "odometer": "Kilometerzähler-Sensor(en) (optional, für Kilometer-Vorschläge; mehrere Fahrzeuge möglich)"
         },
         "data_description": {
-          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen."
+          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen.",
+          "odometer": "Bei mehreren Fahrzeugen alle Sensoren wählen. Bei der Abfahrt werden alle Zählerstände gemerkt; haben sich mehrere verändert, fragt die Integration, ob alle addiert oder nur ein Fahrzeug gezählt werden soll."
         }
       }
     }
@@ -63,11 +64,12 @@
           "ask_foreign_trips": "Auslandsreisen: nach dem Land der Reise fragen (Verpflegungspauschalen nach BMF-Tabelle)",
           "check_three_month_rule": "Dreimonatsfrist prüfen (Verpflegungspauschale entfällt nach drei Monaten an derselben Adresse)",
           "geo_sensor": "Standort-Sensor der Companion-App (Geocoded Location) für Ländervorschläge (optional)",
-          "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
+          "odometer": "Kilometerzähler-Sensor(en) (optional, für Kilometer-Vorschläge; mehrere Fahrzeuge möglich)"
         },
         "data_description": {
           "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen.",
-          "question_delay_minutes": "Gibt dem Auto Zeit, den Kilometerstand zu melden, und lässt dir nach der Heimkehr Ruhe. Der Kilometerzähler wird erst zur ersten Frage gelesen."
+          "question_delay_minutes": "Gibt dem Auto Zeit, den Kilometerstand zu melden, und lässt dir nach der Heimkehr Ruhe. Der Kilometerzähler wird erst zur ersten Frage gelesen.",
+          "odometer": "Bei mehreren Fahrzeugen alle Sensoren wählen. Bei der Abfahrt werden alle Zählerstände gemerkt; haben sich mehrere verändert, fragt die Integration, ob alle addiert oder nur ein Fahrzeug gezählt werden soll."
         }
       },
       "rules": {
