@@ -38,6 +38,8 @@ OPT_AUTO_YEAR_EXPORT = "auto_year_export"           # Jahresübersicht des Vorja
 DEFAULT_REMINDER_HOURS = 3
 DEFAULT_REMINDER_COUNT = 3
 DEFAULT_REMINDER_LATER_HOURS = 24
+STAYS_IMPORT_DELAY_SECONDS = 90                   # Kalenderimport nach dem Start (Kalender sollen geladen sein)
+STAYS_LOOKBACK_MONTHS = 12
 REMINDER_CHECK_SECONDS = 300                      # so oft wird auf fällige Erinnerungen geprüft
 ONEDRIVE_FOLDER = "Reisekosten"        # Unterordner im App-Ordner von OneDrive
 OPT_OUTPUT_DIR = "output_dir"       # leer = <config>/www/reisekosten

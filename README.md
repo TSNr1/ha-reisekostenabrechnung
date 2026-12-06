@@ -94,7 +94,7 @@ Bei der Einrichtung (und später unter *Optionen → Grunddaten*) gibt es den Sc
 - Übernachtungspauschalen gibt es nicht; Hotelkosten laufen weiter über die Hotelkosten-Option. In der Übersicht (CSV) steht eine neue letzte Spalte *Länder*.
 
 ## Dreimonatsfrist
-Die Verpflegungspauschale gibt es bei einer längerfristigen Tätigkeit an **derselben Tätigkeitsstätte** nur für die ersten drei Monate (§ 9 Abs. 4a Satz 6 und 7 EStG). Die Integration erkennt das über die **Adresse im Ort-Feld deiner Kalendertermine** und braucht deshalb einen eingerichteten Kalender mit Orten. Fahrt- und Hotelkosten sind nicht betroffen, nur die Pauschale. Der Schalter *Dreimonatsfrist prüfen* (Einrichtung und *Optionen → Grunddaten*) ist standardmäßig **an**.
+Die Verpflegungspauschale gibt es bei einer längerfristigen Tätigkeit an **derselben Tätigkeitsstätte** nur für die ersten drei Monate (§ 9 Abs. 4a Satz 6 und 7 EStG). Die Integration erkennt das **ausschließlich über die Adresse im Ort-Feld deiner Kalendertermine**. Sie braucht einen eingerichteten Kalender und bei **jedem Termin die vollständige Adresse** (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Das Handy und der Standort-Sensor, die für die Länder- und Kilometervorschläge genutzt werden, spielen dafür keine Rolle. Fahrt- und Hotelkosten sind nicht betroffen, nur die Pauschale. Der Schalter *Dreimonatsfrist prüfen* (Einrichtung und *Optionen → Grunddaten*) ist standardmäßig **an**.
 
 **So wird gezählt:**
 - Verglichen wird die **Adresse** (Straße mit Hausnummer und Postleitzahl; ohne PLZ der ganze Text). Verschiedene Kunden gelten auch bei kurzer Entfernung als verschiedene Orte. Die eigene Firmenadresse zählt nie.
@@ -110,9 +110,9 @@ Die Verpflegungspauschale gibt es bei einer längerfristigen Tätigkeit an **der
 5. **Korrigieren:** Die Entscheidung lässt sich nachträglich ändern, im Dashboard über das Feld *Dreimonatsfrist* der Karte *Abrechnung korrigieren* (Wie bisher / Keine Pauschale ab Fristende / Ohne Kürzung abrechnen) und dann *Abrechnung neu erzeugen*, oder über den Dienst `reisekosten.regenerate` mit `three_month_rule: apply` bzw. `skip`.
 
 **Wichtig:**
-- Die Aufenthalte werden **erst ab Einrichtung bzw. ab dem Update auf 0.17.0** aufgezeichnet. Ältere Reisen fließen nicht in eine Kette ein, eine bereits laufende Frist beginnt also für die Integration erst mit der ersten Reise nach dem Update.
+- Nach dem Update auf 0.17.1 liest die Integration einmal die **Kalendertermine der letzten 12 Monate** ein, damit laufende Ketten richtig beginnen. Das geht auch jederzeit manuell über den Dienst `reisekosten.import_stays` (Feld `months`, 1 bis 36); dabei kommt eine Nachricht mit den laufenden Ketten. Bereits erstellte Abrechnungen bleiben unverändert. Eine ältere Abrechnung nach Fristende prüfst du über *Abrechnung neu erzeugen* mit dem Feld *Dreimonatsfrist*; die Aufenthalte der Reise werden dafür aus dem Kalender gelesen.
+- Ohne Ort im Kalendertermin, auch bei einzelnen Terminen, entstehen Lücken in der Kette. Fehlt die Adresse bei mehreren Terminen, kann eine Kette zu spät beginnen oder früher enden als in Wirklichkeit.
 - Das Drei-Tage-Kriterium stammt aus dem BMF-Schreiben zum Reisekostenrecht für Arbeitnehmer (25.11.2020); eine eigene Regel für Selbstständige habe ich nicht gefunden. Die Frist selbst gilt nach der Rechtsprechung auch für Selbstständige (BFH III R 94/10). Die Integration wendet die strengere Zählweise an und lässt dir die Entscheidung. Bitte im Zweifel mit dem Steuerberater abstimmen.
-- Ohne Ort im Kalendertermin gibt es keinen Aufenthalt und damit keine Kette.
 
 ## Monats- und Jahresübersicht
 Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht aller Abrechnungen eines Monats oder Jahres als **PDF** (Querformat, mit Summenzeile) und **CSV** (Semikolon, Dezimalkomma, UTF-8 mit BOM – öffnet in Excel direkt richtig). Eine Reise zählt in den Monat, in dem sie **endet**. Pro Reise stehen Zeitraum, Zweck, Tage, Verpflegung, Kilometer, Fahrtkosten und Summe in der Übersicht.
@@ -263,6 +263,7 @@ content: >
 - `reisekosten.delete_trip` – Abrechnung samt PDF (und OneDrive-Kopie) löschen
 - `reisekosten.list_trips` – erstellte Abrechnungen auflisten
 - `reisekosten.export_summary` – Monats- oder Jahresübersicht als PDF/CSV erzeugen
+- `reisekosten.import_stays` – Kalendertermine der letzten Monate einlesen (Dreimonatsfrist, siehe [Dreimonatsfrist](#dreimonatsfrist))
 
 ## Geplant (Coming soon)
 Ideen und Vorhaben, geordnet nach Nähe zur Umsetzung. Das ist eine Wunschliste ohne Terminzusage; Reihenfolge und Umfang können sich ändern. Wünsche gern als [Issue](../../issues) melden.

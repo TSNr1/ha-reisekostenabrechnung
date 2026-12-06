@@ -23,9 +23,10 @@ from .const import (
     STORAGE_VERSION,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
     OPT_AUTO_YEAR_EXPORT, OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
+    STAYS_IMPORT_DELAY_SECONDS, STAYS_LOOKBACK_MONTHS,
 )
 from .core.calendar_match import pick_event, stay_days
-from .core.chain import WARN_MONTHS, add_months, address_key, chains_for_trip
+from .core.chain import WARN_MONTHS, add_months, address_key, chains_for_trip, find_chains, GAP_DAYS
 from .core.engine import Accounts, Meta, build_statement, fmt_money
 from .core.foreign import (
     INLAND, country_from_iso, countries_to_text, parse_countries, suggest_from_text,
@@ -80,6 +81,7 @@ class ReisekostenManager:
                                    "overnight": False, "meals": "", "frist": "keep"}
         self._arrival_timer = None
         self._reminder_timer = None
+        self._import_timer = None
         self._asked: dict[str, dict[str, Any]] = {}   # offene Reise -> {"sent": Anzahl Erinnerungen, "last": Zeitpunkt}
         self._geo_suggested: set[str] = set()         # Reisen, deren Ländervorschlag vom Standort-Sensor kommt
         self._lock = asyncio.Lock()
@@ -154,12 +156,24 @@ class ReisekostenManager:
             for raw in list(self.data["pending"].values()):
                 await self._advance(Pending.from_dict(raw))
         self._reminder_timer = async_call_later(self.hass, REMINDER_CHECK_SECONDS, self._remind_tick)
+        if self.check_frist and self.cfg.get(CONF_CALENDARS) and not self.data.get("stays_imported"):
+            self._import_timer = async_call_later(self.hass, STAYS_IMPORT_DELAY_SECONDS, self._import_tick)
+
+    async def _import_tick(self, _now=None) -> None:
+        self._import_timer = None
+        try:
+            await self.async_import_stays()
+        except Exception as err:  # noqa: BLE001 - beim nächsten Start erneut versuchen
+            _LOGGER.warning("Aufenthalte konnten nicht eingelesen werden: %s", err)
 
     @callback
     def async_stop(self) -> None:
         if self._reminder_timer:
             self._reminder_timer()
             self._reminder_timer = None
+        if getattr(self, "_import_timer", None):
+            self._import_timer()
+            self._import_timer = None
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -713,6 +727,66 @@ class ReisekostenManager:
                 suggestion["country"] = country
             self.data.setdefault("suggest", {}).setdefault(p.id, {}).update(suggestion)
 
+    async def async_import_stays(self, months: int = STAYS_LOOKBACK_MONTHS) -> dict[str, Any]:
+        """Liest die Orte der Kalendertermine rückwirkend ein, damit Dreimonatsfrist-Ketten schon vor dem Update zählen."""
+        calendars = list(self.cfg.get(CONF_CALENDARS) or [])
+        if not self.check_frist or not calendars:
+            raise ValueError("Kalenderimport braucht mindestens einen gewählten Kalender und die aktivierte Option "
+                             "„Dreimonatsfrist prüfen“.")
+        today = dt_util.now().date()
+        tz = dt_util.now().tzinfo
+        first = add_months(today, -max(1, min(int(months), 36)))
+        own = self._own_address_keys()
+        history: dict[str, dict[str, str]] = {}
+        day = first
+        while day < today:                                       # in Blöcken, damit die Antworten klein bleiben
+            last = min(day + timedelta(days=89), today - timedelta(days=1))
+            start = datetime(day.year, day.month, day.day, tzinfo=tz)
+            end = datetime(last.year, last.month, last.day, 23, 59, 59, tzinfo=tz)
+            resp = await self.hass.services.async_call(
+                "calendar", "get_events",
+                {"entity_id": calendars, "start_date_time": start.isoformat(), "end_date_time": end.isoformat()},
+                blocking=True, return_response=True)
+            events = [ev for cal in (resp or {}).values() for ev in (cal or {}).get("events", [])]
+            for iso, entries in stay_days(events, start, end, own).items():
+                history.setdefault(iso, {}).update(entries)
+            day = last + timedelta(days=1)
+        async with self._lock:
+            self.data["stays_history"] = history
+            self.data["stays_imported"] = today.isoformat()
+            await self._save()
+        running = [c for c in find_chains(self._known_stays()) if (today - c.last).days <= GAP_DAYS]
+        if running:
+            lines = "\n".join(
+                f"• {c.label}: seit {c.start:%d.%m.%Y}, Fristende {c.deadline:%d.%m.%Y}"
+                f"{' (abgelaufen)' if c.deadline < today else ''}" for c in running)
+            text = (f"Aufenthalte der letzten {months} Monate eingelesen. Laufende Ketten:\n{lines}\n"
+                    "Bereits erstellte Abrechnungen bleiben unverändert; eine Abrechnung nach Fristende "
+                    "kannst du über „Abrechnung neu erzeugen“ mit dem Feld Dreimonatsfrist prüfen.")
+        else:
+            text = f"Aufenthalte der letzten {months} Monate eingelesen. Keine laufende Dreimonatsfrist-Kette."
+        await self._notify("Reisekosten: Dreimonatsfrist", text, {"tag": "rk_frist_import"})
+        return {"days": len(history), "chains": len(running)}
+
+    async def _chains_from_history(self, p: Pending) -> None:
+        """Ältere Abrechnungen ohne gespeicherte Ketten: Aufenthalte der Reise aus dem Kalender lesen und mit dem
+        Kalenderimport und den übrigen Reisen zu Ketten verbinden."""
+        if not p.stays:
+            calendars = list(self.cfg.get(CONF_CALENDARS) or [])
+            p.stays = {}
+            if calendars:
+                resp = await self.hass.services.async_call(
+                    "calendar", "get_events",
+                    {"entity_id": calendars, "start_date_time": p.start.isoformat(),
+                     "end_date_time": p.end.isoformat()},
+                    blocking=True, return_response=True)
+                events = [ev for cal in (resp or {}).values() for ev in (cal or {}).get("events", [])]
+                p.stays = stay_days(events, p.start, p.end, self._own_address_keys())
+        stays = self._known_stays()
+        for d, e in p.stays.items():
+            stays.setdefault(d, {}).update(e)
+        p.chains = [c for c in chains_for_trip(stays, p.start.date(), p.end.date()) if c["over"]]
+
     def _own_address_keys(self) -> set[str]:
         """Die eigene Firmenadresse gilt nie als auswärtige Tätigkeitsstätte."""
         c = self.cfg
@@ -721,7 +795,7 @@ class ReisekostenManager:
 
     def _known_stays(self) -> dict[str, dict[str, str]]:
         """Aufenthalte aller bisherigen Abrechnungen {ISO-Tag: {Adress-Schlüssel: Adresse}}."""
-        stays: dict[str, dict[str, str]] = {}
+        stays: dict[str, dict[str, str]] = {d: dict(e) for d, e in (self.data.get("stays_history") or {}).items()}
         for t in self.data["trips"]:
             for day, entries in ((t.get("data") or {}).get("stays") or {}).items():
                 stays.setdefault(day, {}).update(entries)
@@ -1063,6 +1137,8 @@ class ReisekostenManager:
             if "meals" in changes:
                 p.meals = parse_meals(changes["meals"], p.start, p.end)
             if changes.get("three_month_rule"):
+                if not p.chains and self.check_frist:
+                    await self._chains_from_history(p)
                 if not p.chains:
                     raise ValueError(f"Abrechnung {number} liegt in keiner Dreimonatsfrist-Kette")
                 p.frist = changes["three_month_rule"] == "apply"

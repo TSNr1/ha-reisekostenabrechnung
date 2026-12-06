@@ -23,7 +23,7 @@
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         },
         "data_description": {
-          "check_three_month_rule": "Reads the locations of calendar events and asks when you were at the same address for more than three months. Stays are recorded only from setup or from the update to version 0.17.0; older trips are not included. Needs calendars with locations."
+          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update."
         }
       }
     }
@@ -65,7 +65,7 @@
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         },
         "data_description": {
-          "check_three_month_rule": "Reads the locations of calendar events and asks when you were at the same address for more than three months. Stays are recorded only from setup or from the update to version 0.17.0; older trips are not included. Needs calendars with locations."
+          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update."
         }
       },
       "rules": {
@@ -281,6 +281,16 @@
         "format": {
           "name": "Format",
           "description": ""
+        }
+      }
+    },
+    "import_stays": {
+      "name": "Import stays from calendar",
+      "description": "Reads the locations (addresses) of past calendar events, not the phone, so that running three-month-rule chains also count time before setup. Runs once automatically after updating to 0.17.1. Existing statements are not changed.",
+      "fields": {
+        "months": {
+          "name": "Months",
+          "description": "How far back to read (1 to 36, default 12)."
         }
       }
     }
