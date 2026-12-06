@@ -52,6 +52,7 @@
           "upload_onedrive": "Zusätzlich in OneDrive ablegen (App-Ordner der HA-OneDrive-Integration, Unterordner „Reisekosten“)",
           "calendar_required": "Nur nachfragen, wenn ein Kalendertermin zur Reise passt (benötigt Kalender)",
           "auto_year_export": "Im Januar automatisch die Jahresübersicht des Vorjahres erstellen",
+          "question_delay_minutes": "Wartezeit nach der Rückkehr bis zur ersten Frage in Minuten (0 = sofort)",
           "reminder_hours": "Erinnerung an offene Fragen: Abstand in Stunden (0 = keine Erinnerung)",
           "reminder_count": "Anzahl Erinnerungen im kurzen Abstand",
           "reminder_later_hours": "Danach Abstand in Stunden, bis die Frage beantwortet ist (0 = keine weitere)",
@@ -65,7 +66,8 @@
           "odometer": "Kilometerzähler-Sensor (optional, für Kilometer-Vorschläge)"
         },
         "data_description": {
-          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen."
+          "check_three_month_rule": "Wichtig: Die Aufenthalte stammen ausschließlich aus den Orten (Adressen) deiner Kalendertermine, nicht aus dem Handy oder dem Standort-Sensor. Trage deshalb bei jedem Termin die vollständige Adresse ein (Straße, Hausnummer, PLZ); Termine ohne Ort zählen nicht. Bei Fristüberschreitung fragt die Integration nach. Der Kalender der letzten 12 Monate wird nach dem Update einmal eingelesen.",
+          "question_delay_minutes": "Gibt dem Auto Zeit, den Kilometerstand zu melden, und lässt dir nach der Heimkehr Ruhe. Der Kilometerzähler wird erst zur ersten Frage gelesen."
         }
       },
       "rules": {

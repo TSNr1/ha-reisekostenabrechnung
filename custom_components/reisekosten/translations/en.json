@@ -52,6 +52,7 @@
           "upload_onedrive": "Also upload to OneDrive (app folder of the HA OneDrive integration, subfolder “Reisekosten”)",
           "calendar_required": "Only ask if a calendar event matches the trip (needs calendars)",
           "auto_year_export": "Create last year's summary automatically in January",
+          "question_delay_minutes": "Wait after returning before the first question, in minutes (0 = immediately)",
           "reminder_hours": "Reminder for open questions: interval in hours (0 = no reminders)",
           "reminder_count": "Number of reminders at the short interval",
           "reminder_later_hours": "Then interval in hours until answered (0 = no more reminders)",
@@ -65,7 +66,8 @@
           "odometer": "Odometer sensor (optional, for mileage suggestions)"
         },
         "data_description": {
-          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update."
+          "check_three_month_rule": "Important: stays are taken only from the location (address) of your calendar events, not from the phone or the location sensor. Enter the full address (street, number, postcode) in every event; events without a location do not count. The integration asks you when the deadline is exceeded. The last 12 months of the calendar are read once after the update.",
+          "question_delay_minutes": "Gives the car time to report its odometer and gives you a moment after coming home. The odometer is read when the first question is asked."
         }
       },
       "rules": {

@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.3]
+### Behoben
+- **Kilometer mehrerer Abwesenheiten am selben Tag werden addiert.** Bisher galt bei zusammengefassten Abwesenheiten (z. B. morgens zum Kunden, mittags heim, nachmittags zu einem anderen) nur die zuletzt gemessene Strecke, die erste ging verloren. Jetzt addiert die Integration die Teilstrecken des Reisetages aus dem Kilometerzähler. Das gilt auch, wenn die erste Abwesenheit allein noch keine Reise war.
+### Neu
+- **Wartezeit bis zur ersten Frage.** Die erste Frage einer neuen Reise kommt jetzt standardmäßig **15 Minuten nach der Rückkehr** statt sofort. Das gibt dir nach der Heimkehr Ruhe und dem Auto Zeit, den Kilometerstand zu melden: Der Zählerstand wird erst zur ersten Frage erneut gelesen. Die Wartezeit ist unter *Optionen → Grunddaten* einstellbar, **0 bedeutet sofort**. Bist du in der Wartezeit schon wieder unterwegs, bleibt der bisher gelesene Stand unverändert, damit die neue Fahrt nicht eingerechnet wird. Nach einem Neustart von Home Assistant werden offene Reisen sofort gefragt.
+### Hinweise
+- **Der Kilometer-Vorschlag enthält alle Fahrten zwischen Abfahrt und Rückkehr**, auch private Wege und Fahrten anderer Personen mit demselben Auto. Was davon als Reisekosten zählt, entscheidest du; die Zahl lässt sich am Handy ändern. Der Hinweis steht im README. Eine Steuerberater-Auskunft zu Fahrten zum Einkaufen und Essen auf mehrtägigen Reisen steht noch aus.
+- Geplant, aber noch nicht gebaut: ein Gegencheck des Zählers mit der Strecke zu den Kalenderorten (Waze-Integration). Er würde nur eine Untergrenze liefern, weil Wege vor Ort fehlen, und wird erst gebaut, wenn Nutzer mit Zähler-Sensor falsche Werte melden.
+
 ## [0.17.2]
 ### Neu
 - **Knopf *Aufenthalte einlesen*.** Er liest die Kalendertermine der letzten 12 Monate für die Dreimonatsfrist neu ein, genau wie der Dienst `reisekosten.import_stays`, und lässt sich direkt ins Dashboard legen (z. B. zu den Knöpfen der Karte *Abrechnung korrigieren* oder der Übersichten). Das Ergebnis, also die laufenden Ketten, kommt als Nachricht aufs Handy. Fehlt der Kalender, ist die Option *Dreimonatsfrist prüfen* aus oder lässt sich der Kalender nicht lesen, erscheint statt einer Fehlermeldung eine verständliche Nachricht.

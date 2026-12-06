@@ -23,7 +23,7 @@ from .const import (
     STORAGE_VERSION,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
     OPT_AUTO_YEAR_EXPORT, OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, REMINDER_CHECK_SECONDS,
-    STAYS_IMPORT_DELAY_SECONDS, STAYS_LOOKBACK_MONTHS,
+    STAYS_IMPORT_DELAY_SECONDS, STAYS_LOOKBACK_MONTHS, OPT_QUESTION_DELAY, DEFAULT_QUESTION_DELAY_MINUTES,
 )
 from .core.calendar_match import pick_event, stay_days
 from .core.chain import WARN_MONTHS, add_months, address_key, chains_for_trip, find_chains, GAP_DAYS
@@ -82,6 +82,7 @@ class ReisekostenManager:
         self._arrival_timer = None
         self._reminder_timer = None
         self._import_timer = None
+        self._question_timers: dict[str, Any] = {}      # Wartezeit bis zur ersten Frage je offener Reise
         self._asked: dict[str, dict[str, Any]] = {}   # offene Reise -> {"sent": Anzahl Erinnerungen, "last": Zeitpunkt}
         self._geo_suggested: set[str] = set()         # Reisen, deren Ländervorschlag vom Standort-Sensor kommt
         self._lock = asyncio.Lock()
@@ -174,6 +175,9 @@ class ReisekostenManager:
         if getattr(self, "_import_timer", None):
             self._import_timer()
             self._import_timer = None
+        for cancel in self._question_timers.values():
+            cancel()
+        self._question_timers.clear()
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -431,6 +435,7 @@ class ReisekostenManager:
                 _LOGGER.debug("Wohn-Arbeitsstätte %s - %s, keine Dienstreise", start, end)
                 await self._save()
                 return
+            self._record_km_segment(start, odo_start, self._odometer())
             if start.date() == end.date():
                 p = await self._merge_same_day(start, end, rules)
             else:
@@ -446,17 +451,77 @@ class ReisekostenManager:
                 _LOGGER.debug("Kein passender Kalendertermin für %s - %s, keine Rückfrage", p.start, p.end)
                 await self._save()
                 return
-            self._remember_km(p, odo_start)
+            self._remember_km(p)
             self._remember_country_from_location(p)
             await self._prepare_chains(p)
-            await self._advance(p)
+            delay = self.question_delay
+            if delay > 0:                                    # Wartezeit: Auto meldet den Kilometerstand oft verspätet
+                self.data["pending"][p.id] = p.to_dict()
+                await self._save()
+                self._schedule_question(p.id, delay)
+            else:
+                await self._advance(p)
 
-    def _remember_km(self, p: Pending, odo_start: float | None) -> None:
-        """Kilometer-Vorschlag aus der Differenz des Kilometerzähler-Sensors (Abfahrt bis Ankunft)."""
-        now = self._odometer()
-        if odo_start is None or now is None or now <= odo_start:
+    @property
+    def question_delay(self) -> int:
+        """Minuten zwischen Rückkehr und erster Frage (0 = sofort)."""
+        try:
+            return max(0, int(self.cfg.get(OPT_QUESTION_DELAY, DEFAULT_QUESTION_DELAY_MINUTES) or 0))
+        except (TypeError, ValueError):
+            return DEFAULT_QUESTION_DELAY_MINUTES
+
+    def _record_km_segment(self, start: datetime, odo_start: float | None, odo_end: float | None) -> None:
+        """Merkt die Teilstrecke (Zählerstand bei Abfahrt und Rückkehr) unter dem Starttag der Abwesenheit."""
+        if odo_start is None:
             return
-        self.data.setdefault("suggest", {}).setdefault(p.id, {})["km"] = f"{now - odo_start:.1f}".rstrip("0").rstrip(".")
+        segments = self.data.setdefault("km_day", {})
+        today = dt_util.now().date()
+        for key in [k for k in segments if (today - datetime.fromisoformat(k).date()).days > 60]:
+            del segments[key]
+        segments.setdefault(start.date().isoformat(), []).append({"s": odo_start, "e": odo_end})
+
+    def _day_km(self, day: str) -> float:
+        """Summe aller Teilstrecken eines Tages (nur gültige, steigende Zählerstände)."""
+        return sum(s["e"] - s["s"] for s in (self.data.get("km_day") or {}).get(day, [])
+                   if s.get("e") is not None and s["e"] > s["s"])
+
+    def _remember_km(self, p: Pending) -> None:
+        """Kilometer-Vorschlag: Summe der Zähler-Teilstrecken des Reisetages (bei mehreren Abwesenheiten addiert)."""
+        km = self._day_km(p.start.date().isoformat())
+        if km > 0:
+            self.data.setdefault("suggest", {}).setdefault(p.id, {})["km"] = f"{km:.1f}".rstrip("0").rstrip(".")
+
+    def _schedule_question(self, pid: str, minutes: int) -> None:
+        self._cancel_question(pid)
+
+        async def _fire(_now: datetime) -> None:
+            self._question_timers.pop(pid, None)
+            async with self._lock:
+                await self._first_question(pid)
+
+        self._question_timers[pid] = async_call_later(self.hass, minutes * 60, _fire)
+
+    def _cancel_question(self, pid: str) -> None:
+        cancel = self._question_timers.pop(pid, None)
+        if cancel:
+            cancel()
+
+    async def _first_question(self, pid: str) -> None:
+        """Nach der Wartezeit: Zählerstand erneut lesen (Auto meldet oft verspätet) und die erste Frage stellen."""
+        raw = self.data["pending"].get(pid)
+        if raw is None or pid in self._asked:
+            return
+        p = Pending.from_dict(raw)
+        day = p.start.date().isoformat()
+        segments = (self.data.get("km_day") or {}).get(day)
+        if segments and not self.data.get("away_since"):      # unterwegs gelesene Werte würden neue Fahrten enthalten
+            now = self._odometer()
+            last = segments[-1]
+            if now is not None and last.get("s") is not None and now > last["s"] \
+                    and (last.get("e") is None or now > last["e"]):
+                last["e"] = now
+            self._remember_km(p)
+        await self._advance(p)
 
     async def _merge_same_day(self, start: datetime, end: datetime, rules) -> Pending | None:
         """Mehrere Abwesenheiten am selben Kalendertag werden zusammengerechnet."""
@@ -481,7 +546,12 @@ class ReisekostenManager:
                 p0 = Pending.from_dict(raw)
                 p0.end = max(p0.end, end)
                 p0.away_minutes = int(total.total_seconds() // 60)
-                await self._advance(p0)
+                self._remember_km(p0)
+                if p0.id in self._question_timers:            # erste Frage kommt nach der Wartezeit
+                    self.data["pending"][p0.id] = p0.to_dict()
+                    await self._save()
+                else:
+                    await self._advance(p0)
                 return None
         if not qualifies_span(total, rules):
             return None

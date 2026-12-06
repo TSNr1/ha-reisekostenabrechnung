@@ -35,6 +35,8 @@ OPT_REMINDER_HOURS = "reminder_hours"             # Abstand der ersten Erinnerun
 OPT_REMINDER_COUNT = "reminder_count"             # so viele Erinnerungen im kurzen Abstand
 OPT_REMINDER_LATER_HOURS = "reminder_later_hours"  # danach dieser Abstand, bis die Frage beantwortet ist (0 = Schluss)
 OPT_AUTO_YEAR_EXPORT = "auto_year_export"           # Jahresübersicht des Vorjahres automatisch im Januar erstellen
+OPT_QUESTION_DELAY = "question_delay_minutes"      # Wartezeit nach der Rückkehr bis zur ersten Frage (0 = sofort)
+DEFAULT_QUESTION_DELAY_MINUTES = 15
 DEFAULT_REMINDER_HOURS = 3
 DEFAULT_REMINDER_COUNT = 3
 DEFAULT_REMINDER_LATER_HOURS = 24

@@ -132,6 +132,7 @@ def utc(d, h, mi=0, mo=3):
 class ManagerFlow(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         mgr.dt_util.now = lambda: datetime(2026, 3, 2, 19, 0, tzinfo=BERLIN)     # nicht von anderen Tests übernehmen
+        mgr.DEFAULT_QUESTION_DELAY_MINUTES = 0                                   # Wartezeit nur in eigenen Tests
         self.tmp = tempfile.mkdtemp()
         self.hass = FakeHass(self.tmp)
         self.hass._states["person.max"] = State("person.max", "home", utc(1, 0), "Max")
@@ -418,6 +419,66 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         pid = next(iter(self.m.data["pending"]))
         await self.m._on_action(Event({"action": f"RK_{pid}|km|accept"}))
         self.assertEqual(self.m.data["pending"][pid]["km_car"], "123.5")
+
+    def odo(self, value):
+        self.hass._states["sensor.km"] = State("sensor.km", str(value), utc(1, 0), "km")
+
+    async def test_odometer_segments_of_one_day_are_added_up(self):
+        self.cfg(odometer="sensor.km", rules={"km_enabled": True})
+        self.odo(10000)
+        self.person("not_home", utc(2, 7, 0))
+        self.odo(10050)
+        self.person("home", utc(2, 12, 0))
+        await TIMERS[-1][1](None)                      # erste Abwesenheit: 5 Std., noch keine Reise
+        TIMERS.clear()
+        self.assertEqual(self.m.data["pending"], {})
+        self.odo(10060)
+        self.person("not_home", utc(2, 14, 0))
+        self.odo(10120)
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        self.assertIn("Vorschlag vom Kilometerzähler: 110 km", self.last_notify()["message"])
+
+    async def test_first_question_waits_and_reads_odometer_afterwards(self):
+        self.cfg(odometer="sensor.km", rules={"km_enabled": True}, question_delay_minutes=15)
+        self.odo(10000)
+        self.person("not_home", utc(2, 7, 0))
+        self.odo(10000)                                # Auto hat den Stand noch nicht gemeldet
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        asked = len(self.notes())
+        self.assertEqual(len(self.m.data["pending"]), 1)
+        self.assertEqual(TIMERS[-1][0], 900)           # 15 Minuten Wartezeit
+        self.odo(10123.46)                             # inzwischen gemeldet
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        self.assertEqual(len(self.notes()), asked + 1)  # jetzt kommt die erste Frage
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        self.assertIn("Vorschlag vom Kilometerzähler: 123.5 km", self.last_notify()["message"])
+
+    async def test_no_odometer_reading_while_away_again(self):
+        self.cfg(odometer="sensor.km", rules={"km_enabled": True}, question_delay_minutes=15)
+        self.odo(10000)
+        self.person("not_home", utc(2, 7, 0))
+        self.odo(10100)
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        wait = TIMERS[-1]
+        self.person("not_home", utc(2, 18, 40))        # noch einmal weg: Stand enthält die neue Fahrt
+        self.odo(10180)
+        await wait[1](None)
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        self.assertIn("Vorschlag vom Kilometerzähler: 100 km", self.last_notify()["message"])
+
+    async def test_zero_delay_asks_immediately(self):
+        self.cfg(question_delay_minutes=0)
+        await self.go((7, 0), (18, 30))
+        self.assertEqual(self.last_notify()["title"], "Reisekosten: Reise")
 
     async def test_odometer_missing_gives_no_suggestion(self):
         self.cfg(odometer="sensor.km", rules={"km_enabled": True})
