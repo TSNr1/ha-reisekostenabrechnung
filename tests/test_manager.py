@@ -442,6 +442,92 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         await self.answer("purpose", "B")
         self.assertIn("Vorschlag vom Kilometerzähler: 110 km", self.last_notify()["message"])
 
+    def odos(self, **values):
+        for name, value in values.items():
+            self.hass._states[f"sensor.{name}"] = State(f"sensor.{name}", str(value), utc(1, 0), name.capitalize())
+
+    async def two_vehicle_trip(self, a=(10000, 10100), b=(5000, 5045), *, delay_sensors=("a", "b")):
+        self.cfg(odometer=[f"sensor.{n}" for n in delay_sensors], rules={"km_enabled": True})
+        self.odos(a=a[0], b=b[0], c=800)
+        self.person("not_home", utc(2, 7, 0))
+        self.odos(a=a[1], b=b[1], c=800)
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+
+    async def test_two_vehicles_ask_all_or_one(self):
+        await self.two_vehicle_trip()
+        note = self.last_notify()
+        self.assertIn("zusammen 145 km", note["message"])
+        self.assertIn("A: 100 km", note["message"])
+        self.assertIn("B: 45 km", note["message"])
+        self.assertEqual([a["title"] for a in note["data"]["actions"]], ["Alle: 145 km", "Nur A: 100 km", "Nur B: 45 km"])
+        pid = next(iter(self.m.data["pending"]))
+        await self.m._on_action(Event({"action": f"RK_{pid}|km|veh:1"}))
+        self.assertEqual(self.m.data["pending"][pid]["km_car"], "45")
+
+    async def test_two_vehicles_can_be_added_up(self):
+        await self.two_vehicle_trip()
+        pid = next(iter(self.m.data["pending"]))
+        await self.m._on_action(Event({"action": f"RK_{pid}|km|accept"}))
+        self.assertEqual(self.m.data["pending"][pid]["km_car"], "145")
+
+    async def test_only_the_moved_vehicle_counts(self):
+        await self.two_vehicle_trip(b=(5000, 5000))
+        note = self.last_notify()
+        self.assertIn("Vorschlag vom Kilometerzähler: 100 km", note["message"])
+        self.assertNotIn("Mehrere Fahrzeuge", note["message"])
+        self.assertNotIn("km_vehicles", self.m.data["suggest"][next(iter(self.m.data["pending"]))])
+
+    async def test_three_vehicles_list_all_and_offer_total(self):
+        self.cfg(odometer=["sensor.a", "sensor.b", "sensor.c"], rules={"km_enabled": True})
+        self.odos(a=10000, b=5000, c=800)
+        self.person("not_home", utc(2, 7, 0))
+        self.odos(a=10100, b=5045, c=830)
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        note = self.last_notify()
+        self.assertIn("zusammen 175 km", note["message"])
+        self.assertIn("C: 30 km", note["message"])
+        self.assertEqual([a["title"] for a in note["data"]["actions"]], ["Antworten", "Übernehmen: 175", "Keine"])
+
+    async def test_different_vehicles_in_two_segments_of_one_day(self):
+        self.cfg(odometer=["sensor.a", "sensor.b"], rules={"km_enabled": True})
+        self.odos(a=10000, b=5000)
+        self.person("not_home", utc(2, 7, 0))
+        self.odos(a=10050, b=5000)
+        self.person("home", utc(2, 12, 0))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        self.person("not_home", utc(2, 14, 0))
+        self.odos(a=10050, b=5060)
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        note = self.last_notify()
+        self.assertIn("zusammen 110 km", note["message"])
+        self.assertIn("A: 50 km", note["message"])
+        self.assertIn("B: 60 km", note["message"])
+
+    async def test_old_single_odometer_value_still_works(self):
+        self.cfg(odometer="sensor.a", rules={"km_enabled": True})
+        self.odos(a=10100)
+        self.m.data["away_since"] = utc(2, 7, 0).isoformat()
+        self.m.data["odo_start"] = 10000.0                 # so speicherte Version 0.17.3 den Stand
+        self.person("home", utc(2, 18, 30))
+        await TIMERS[-1][1](None)
+        TIMERS.clear()
+        await self.answer("name", "A")
+        await self.answer("purpose", "B")
+        self.assertIn("Vorschlag vom Kilometerzähler: 100 km", self.last_notify()["message"])
+
     async def test_first_question_waits_and_reads_odometer_afterwards(self):
         self.cfg(odometer="sensor.km", rules={"km_enabled": True}, question_delay_minutes=15)
         self.odo(10000)

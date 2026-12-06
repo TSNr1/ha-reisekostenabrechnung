@@ -386,10 +386,16 @@ class ReisekostenManager:
             self._arrival_timer()
             self._arrival_timer = None
 
-    def _odometer(self) -> float | None:
-        """Aktueller Kilometerstand (km) aus dem gewählten Sensor, sonst None."""
-        entity = self.cfg.get(CONF_ODOMETER)
-        state = self.hass.states.get(entity) if entity else None
+    def _odometer_entities(self) -> list[str]:
+        """Konfigurierte Kilometerzähler-Sensoren (früher ein Sensor als Text, jetzt eine Liste)."""
+        value = self.cfg.get(CONF_ODOMETER)
+        if not value:
+            return []
+        return [value] if isinstance(value, str) else [e for e in value if e]
+
+    def _read_odometer(self, entity: str) -> float | None:
+        """Kilometerstand (km) eines Sensors, sonst None."""
+        state = self.hass.states.get(entity)
         if state is None:
             return None
         try:
@@ -399,12 +405,34 @@ class ReisekostenManager:
         unit = str((getattr(state, "attributes", None) or {}).get("unit_of_measurement", "")).lower()
         return value * 1.609344 if unit in ("mi", "mile", "miles") else value
 
+    def _odometers(self) -> dict[str, float]:
+        """Aktuelle Kilometerstände aller konfigurierten Fahrzeuge {Sensor: km}; nicht lesbare fehlen."""
+        out = {}
+        for entity in self._odometer_entities():
+            value = self._read_odometer(entity)
+            if value is not None:
+                out[entity] = value
+        return out
+
+    def _odo_dict(self, raw: Any) -> dict[str, float]:
+        """Gespeicherte Zählerstände; ein einzelner Wert aus älteren Versionen gehört zum ersten Sensor."""
+        if isinstance(raw, dict):
+            return {k: float(v) for k, v in raw.items() if v is not None}
+        if isinstance(raw, (int, float)):
+            entities = self._odometer_entities()
+            return {entities[0] if entities else "": float(raw)}
+        return {}
+
+    def _vehicle_name(self, entity: str) -> str:
+        state = self.hass.states.get(entity)
+        return str(getattr(state, "name", None) or entity)
+
     def _on_leave(self, when: datetime, origin: str | None = None) -> None:
         self._cancel_arrival()                       # kurz weg und wieder da = gleiche Reise
         if not self.data.get("away_since"):
             self.data["away_since"] = dt_util.as_utc(when).isoformat()
             self.data["away_from"] = origin
-            self.data["odo_start"] = self._odometer()
+            self.data["odo_start"] = self._odometers()
             self.data["geo_track"] = {}
             self._geo_record(when)
             self.hass.async_create_task(self._save())
@@ -435,7 +463,7 @@ class ReisekostenManager:
                 _LOGGER.debug("Wohn-Arbeitsstätte %s - %s, keine Dienstreise", start, end)
                 await self._save()
                 return
-            self._record_km_segment(start, odo_start, self._odometer())
+            self._record_km_segment(start, odo_start, self._odometers())
             if start.date() == end.date():
                 p = await self._merge_same_day(start, end, rules)
             else:
@@ -470,26 +498,45 @@ class ReisekostenManager:
         except (TypeError, ValueError):
             return DEFAULT_QUESTION_DELAY_MINUTES
 
-    def _record_km_segment(self, start: datetime, odo_start: float | None, odo_end: float | None) -> None:
-        """Merkt die Teilstrecke (Zählerstand bei Abfahrt und Rückkehr) unter dem Starttag der Abwesenheit."""
-        if odo_start is None:
+    def _record_km_segment(self, start: datetime, odo_start: Any, odo_end: dict[str, float] | None) -> None:
+        """Merkt die Teilstrecke (Zählerstände aller Fahrzeuge bei Abfahrt und Rückkehr) unter dem Starttag."""
+        first = self._odo_dict(odo_start)
+        if not first:
             return
         segments = self.data.setdefault("km_day", {})
         today = dt_util.now().date()
         for key in [k for k in segments if (today - datetime.fromisoformat(k).date()).days > 60]:
             del segments[key]
-        segments.setdefault(start.date().isoformat(), []).append({"s": odo_start, "e": odo_end})
+        segments.setdefault(start.date().isoformat(), []).append({"s": first, "e": dict(odo_end or {}) or None})
 
-    def _day_km(self, day: str) -> float:
-        """Summe aller Teilstrecken eines Tages (nur gültige, steigende Zählerstände)."""
-        return sum(s["e"] - s["s"] for s in (self.data.get("km_day") or {}).get(day, [])
-                   if s.get("e") is not None and s["e"] > s["s"])
+    def _vehicle_km(self, day: str) -> dict[str, float]:
+        """Kilometer je Fahrzeug an einem Reisetag: Summe aller Teilstrecken mit steigendem Zählerstand."""
+        out: dict[str, float] = {}
+        for seg in (self.data.get("km_day") or {}).get(day, []):
+            end = self._odo_dict(seg.get("e"))
+            for entity, first in self._odo_dict(seg.get("s")).items():
+                if entity in end and end[entity] > first:
+                    out[entity] = out.get(entity, 0.0) + end[entity] - first
+        return out
+
+    @staticmethod
+    def _fmt_km(km: float) -> str:
+        return f"{km:.1f}".rstrip("0").rstrip(".")
 
     def _remember_km(self, p: Pending) -> None:
-        """Kilometer-Vorschlag: Summe der Zähler-Teilstrecken des Reisetages (bei mehreren Abwesenheiten addiert)."""
-        km = self._day_km(p.start.date().isoformat())
-        if km > 0:
-            self.data.setdefault("suggest", {}).setdefault(p.id, {})["km"] = f"{km:.1f}".rstrip("0").rstrip(".")
+        """Kilometer-Vorschlag: Summe aller Fahrzeuge und Teilstrecken des Reisetages; bei mehreren bewegten
+        Fahrzeugen zusätzlich die Werte je Fahrzeug für die Auswahl am Handy."""
+        per = self._vehicle_km(p.start.date().isoformat())
+        suggestion = self.data.setdefault("suggest", {}).setdefault(p.id, {})
+        total = sum(per.values())
+        if total > 0:
+            suggestion["km"] = self._fmt_km(total)
+        if len(per) >= 2:
+            suggestion["km_vehicles"] = {entity: round(km, 1) for entity, km in per.items()}
+        else:
+            suggestion.pop("km_vehicles", None)
+        if not suggestion:
+            self.data["suggest"].pop(p.id, None)
 
     def _schedule_question(self, pid: str, minutes: int) -> None:
         self._cancel_question(pid)
@@ -515,11 +562,13 @@ class ReisekostenManager:
         day = p.start.date().isoformat()
         segments = (self.data.get("km_day") or {}).get(day)
         if segments and not self.data.get("away_since"):      # unterwegs gelesene Werte würden neue Fahrten enthalten
-            now = self._odometer()
             last = segments[-1]
-            if now is not None and last.get("s") is not None and now > last["s"] \
-                    and (last.get("e") is None or now > last["e"]):
-                last["e"] = now
+            first = self._odo_dict(last.get("s"))
+            end = self._odo_dict(last.get("e"))
+            for entity, value in self._odometers().items():
+                if entity in first and value > first[entity] and value > end.get(entity, first[entity]):
+                    end[entity] = value
+            last["e"] = end or None
             self._remember_km(p)
         await self._advance(p)
 
@@ -677,7 +726,19 @@ class ReisekostenManager:
                             and p.id in self._geo_suggested else f"\nVorschlag aus dem Kalender: {suggestion}")
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|accept",
                                 "title": f"Übernehmen: {suggestion}"[:40]})
-            if step == "name":
+            vehicles = (self.data.get("suggest") or {}).get(p.id, {}).get("km_vehicles") if step == "km" else None
+            two_cars = False
+            if vehicles and suggestion:
+                lines = "".join(f"\n• {self._vehicle_name(e)}: {self._fmt_km(km)} km" for e, km in vehicles.items())
+                message = message.replace(f"\nVorschlag vom Kilometerzähler: {suggestion} km",
+                                          f"\nMehrere Fahrzeuge sind gefahren, zusammen {suggestion} km:{lines}")
+                two_cars = len(vehicles) == 2
+            if two_cars:                                  # Android zeigt höchstens drei Knöpfe: Alle / Fahrzeug 1 / 2
+                actions = [{"action": f"{ACTION_PREFIX}{p.id}|{step}|accept", "title": f"Alle: {suggestion} km"[:40]}]
+                for i, (entity, km) in enumerate(vehicles.items()):
+                    actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|veh:{i}",
+                                    "title": f"Nur {self._vehicle_name(entity)}: {self._fmt_km(km)} km"[:40]})
+            elif step == "name":
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|discard", "title": "Keine Dienstreise"})
             elif step in ("km", "lodging", "meals"):
                 actions.append({"action": f"{ACTION_PREFIX}{p.id}|{step}|none", "title": "Keine"})
@@ -723,6 +784,12 @@ class ReisekostenManager:
             text = "-"
         elif value == "accept":
             text = (self.data.get("suggest") or {}).get(pid, {}).get(step, "")
+        elif value.startswith("veh:"):              # ein Fahrzeug aus der Auswahl bei mehreren Zählern
+            vehicles = list(((self.data.get("suggest") or {}).get(pid, {}).get("km_vehicles") or {}).values())
+            try:
+                text = self._fmt_km(float(vehicles[int(value[4:])]))
+            except (ValueError, IndexError):
+                return
         else:
             text = event.data.get("reply_text", "") if value == "reply" else value
         await self.async_answer(pid, step, text)
