@@ -69,7 +69,10 @@ Bei „Eigene Konten“ gelten die Konten aus *Rechtliche Vorgaben und Konten* f
 
 **Arbeitsstätte (Zone):** Ist eine Arbeitszone gewählt, werden Wege zwischen Wohnung und Arbeitsstätte nicht als Dienstreise gewertet, auch nicht in der Tagessumme mehrerer Abwesenheiten. Eine Dienstreise beginnt, wenn du die Wohnung oder die Arbeitsstätte verlässt, und endet bei der Rückkehr in eine der beiden Zonen. Reisen, die länger als die Mindestzeit dauern, zählen immer.
 
-**Kilometer-Vorschlag:** Mit einem Kilometerzähler-Sensor (Gesamtkilometerstand, in km oder Meilen) merkt sich die Integration den Stand bei der Abfahrt und bei der Ankunft und schlägt die Differenz bei der Kilometer-Frage vor (nur wenn die Kilometer-Abrechnung aktiv ist). Bei mehreren Abwesenheiten, die zu einer Reise zusammengefasst werden, gilt die zuletzt gemessene Strecke.
+**Kilometer-Vorschlag:** Mit einem Kilometerzähler-Sensor (Gesamtkilometerstand, in km oder Meilen) merkt sich die Integration den Stand bei der Abfahrt und bei der Ankunft und schlägt die Differenz bei der Kilometer-Frage vor (nur wenn die Kilometer-Abrechnung aktiv ist). Bei mehreren Abwesenheiten am selben Tag, die zu einer Reise zusammengefasst werden, werden die Strecken **addiert**. Der Zählerstand wird erst gelesen, wenn die erste Frage kommt (siehe *Wartezeit*), weil manche Autos den Stand verzögert melden. **Wichtig:** Der Vorschlag enthält **alle** Fahrten zwischen Abfahrt und Rückkehr, also auch private Wege und Fahrten anderer Personen mit demselben Auto. Ob und wie viel davon als Reisekosten gilt, entscheidest du; der Vorschlag lässt sich am Handy ändern.
+
+## Wartezeit bis zur ersten Frage
+Die erste Frage einer neuen Reise kommt nicht sofort nach der Heimkehr, sondern nach einer **Wartezeit von 15 Minuten**. So hast du nach der Ankunft Ruhe, und das Auto kann seinen Kilometerstand melden. Die Zeit lässt sich unter *Optionen → Grunddaten* ändern (**0 = sofort**). Wirst du in der Wartezeit wieder unterwegs, bleibt der bisher gelesene Zählerstand unverändert. Nach einem Neustart von Home Assistant werden offene Reisen sofort gefragt.
 
 ## Erinnerung an offene Fragen
 Wird eine Rückfrage nicht beantwortet, erinnert die Integration daran: standardmäßig **3-mal im Abstand von 3 Stunden**, danach **alle 24 Stunden**, bis die Reise beantwortet oder verworfen ist. Die Erinnerung ersetzt die bestehende Benachrichtigung (gleicher Tag) und nennt, seit wann die Reise offen ist. Sobald du eine Frage beantwortest und die nächste kommt, beginnt der Zeitraum neu. Abstand, Anzahl und der spätere Abstand lassen sich unter *Optionen → Grunddaten* ändern; **0 Stunden schaltet die Erinnerung aus**, und 0 beim späteren Abstand beendet sie nach den kurzen Erinnerungen. Nach einem Neustart von Home Assistant zählt der Ablauf wieder von vorn.
@@ -125,7 +128,7 @@ Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht alle
 Die Dateien liegen im selben Ordner wie die Abrechnungen (`Reisekostenuebersicht_2026-11.pdf`, `Reisekostenuebersicht_2026.csv`), werden bei aktivem Upload auch in OneDrive abgelegt und als signierter Link aufs Handy geschickt. Maßgeblich ist immer die Summe der bereits erstellten Abrechnungen: Lässt sich eine ältere Reise mit den heutigen Sätzen nicht mehr identisch nachrechnen, steht nur ihre Summe ohne Aufschlüsselung in der Übersicht, mit einem Hinweis im PDF.
 
 ## Einstellungen
-Optionen → *Grunddaten* (Person, Zone, Tätigkeit, Arbeitsstätte, Kontenrahmen, Kilometerzähler, Handy, Name/Firma/Adresse, Kalender, Speicherort, OneDrive, Erinnerung) und *Rechtliche Vorgaben und Konten*. Ein Gerätewechsel ist dort ohne Neueinrichtung möglich.
+Optionen → *Grunddaten* (Person, Zone, Tätigkeit, Arbeitsstätte, Kontenrahmen, Kilometerzähler, Handy, Name/Firma/Adresse, Kalender, Speicherort, OneDrive, Wartezeit, Erinnerung) und *Rechtliche Vorgaben und Konten*. Ein Gerätewechsel ist dort ohne Neueinrichtung möglich.
 
 ## Entitäten fürs Dashboard
 Die Integration legt ein Gerät „Reisekosten“ mit diesen Entitäten an (die IDs hängen von der Sprache ab, hier die deutschen):

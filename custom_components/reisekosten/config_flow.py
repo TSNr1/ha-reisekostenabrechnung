@@ -17,7 +17,7 @@ from .const import (
     CONF_NAME, CONF_NOTIFY, CONF_PERSON, CONF_STREET, CONF_ZONE, DEFAULT_ZONE, DOMAIN,
     OPT_ACCOUNTS, OPT_CALENDAR_REQUIRED, OPT_OUTPUT_DIR, OPT_RULES, OPT_UPLOAD_ONEDRIVE,
     DEFAULT_REMINDER_COUNT, DEFAULT_REMINDER_HOURS, DEFAULT_REMINDER_LATER_HOURS, OPT_REMINDER_COUNT,
-    OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, OPT_AUTO_YEAR_EXPORT,
+    OPT_REMINDER_HOURS, OPT_REMINDER_LATER_HOURS, OPT_AUTO_YEAR_EXPORT, OPT_QUESTION_DELAY, DEFAULT_QUESTION_DELAY_MINUTES,
 )
 from .core.rules import MIDNIGHT_RULES, Rules, diff_overrides, rules_for
 
@@ -144,7 +144,8 @@ class ReisekostenOptionsFlow(OptionsFlow):
             out[OPT_UPLOAD_ONEDRIVE] = bool(user_input.get(OPT_UPLOAD_ONEDRIVE, False))
             out[OPT_CALENDAR_REQUIRED] = bool(user_input.get(OPT_CALENDAR_REQUIRED, False))
             out[OPT_AUTO_YEAR_EXPORT] = bool(user_input.get(OPT_AUTO_YEAR_EXPORT, True))
-            for key, default in ((OPT_REMINDER_HOURS, DEFAULT_REMINDER_HOURS),
+            for key, default in ((OPT_QUESTION_DELAY, DEFAULT_QUESTION_DELAY_MINUTES),
+                                 (OPT_REMINDER_HOURS, DEFAULT_REMINDER_HOURS),
                                  (OPT_REMINDER_COUNT, DEFAULT_REMINDER_COUNT),
                                  (OPT_REMINDER_LATER_HOURS, DEFAULT_REMINDER_LATER_HOURS)):
                 out[key] = int(user_input.get(key, default))
@@ -164,7 +165,8 @@ class ReisekostenOptionsFlow(OptionsFlow):
             selector.BooleanSelector()
         fields[vol.Optional(OPT_AUTO_YEAR_EXPORT, default=bool(cur.get(OPT_AUTO_YEAR_EXPORT, True)))] = \
             selector.BooleanSelector()
-        for key, default, top in ((OPT_REMINDER_HOURS, DEFAULT_REMINDER_HOURS, 168),
+        for key, default, top in ((OPT_QUESTION_DELAY, DEFAULT_QUESTION_DELAY_MINUTES, 240),
+                                  (OPT_REMINDER_HOURS, DEFAULT_REMINDER_HOURS, 168),
                                   (OPT_REMINDER_COUNT, DEFAULT_REMINDER_COUNT, 20),
                                   (OPT_REMINDER_LATER_HOURS, DEFAULT_REMINDER_LATER_HOURS, 168)):
             fields[vol.Optional(key, default=int(cur.get(key, default)))] = selector.NumberSelector(
