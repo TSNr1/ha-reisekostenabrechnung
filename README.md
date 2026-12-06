@@ -190,7 +190,7 @@ cards:
 ### Abrechnung korrigieren
 <img src="https://raw.githubusercontent.com/TSNr1/ha-reisekostenabrechnung/main/docs/dashboard-abrechnung-korrigieren.png" alt="Karte Abrechnung korrigieren" width="320">
 
-Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung`, `select.reisekosten_dreimonatsfrist` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.) Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist. Das Feld *Dreimonatsfrist* wirkt nur bei Abrechnungen, die in einer Kette liegen (siehe [Dreimonatsfrist](#dreimonatsfrist)). Hotelkosten und Länder lassen sich über den Dienst `reisekosten.regenerate` (Felder `lodging`, `countries`) korrigieren.
+Zum Korrigieren gibt es zusätzlich Eingabe-Entitäten: `select.reisekosten_abrechnung` (Auswahl, neueste zuerst), `text.reisekosten_reise`, `text.reisekosten_zweck`, `text.reisekosten_gestellte_mahlzeiten`, `number.reisekosten_kilometer`, `switch.reisekosten_ubernachtung`, `select.reisekosten_dreimonatsfrist` sowie die Knöpfe „Abrechnung neu erzeugen“, „Abrechnung löschen“, „Offene Reise verwerfen“ und „Offene Frage erneut senden“. Beim Auswählen werden die Felder mit den Werten der Abrechnung gefüllt; geändert wird erst nach „Abrechnung neu erzeugen“. (Abrechnungen vor 0.6.0 lassen sich nicht neu erzeugen.) Die Kilometer-Zeile ist nur sinnvoll, wenn die Kilometer-Abrechnung eingeschaltet ist. Das Feld *Dreimonatsfrist* wirkt nur bei Abrechnungen, die in einer Kette liegen (siehe [Dreimonatsfrist](#dreimonatsfrist)). Der Knopf *Aufenthalte einlesen* liest die Kalendertermine der letzten 12 Monate neu ein, zum Beispiel nachdem du Adressen in alten Terminen ergänzt hast. Hotelkosten und Länder lassen sich über den Dienst `reisekosten.regenerate` (Felder `lodging`, `countries`) korrigieren.
 
 ```yaml
 type: grid
@@ -214,6 +214,10 @@ cards:
         name: Übernachtung
       - entity: select.reisekosten_dreimonatsfrist
         name: Dreimonatsfrist
+      - entity: button.reisekosten_aufenthalte_einlesen
+        name: Aufenthalte einlesen
+        tap_action:
+          action: toggle
       - entity: button.reisekosten_abrechnung_neu_erzeugen
         name: Neu erzeugen
         tap_action:
