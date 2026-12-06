@@ -953,6 +953,14 @@ class ManagerFlow(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.m.data.get("stays_imported"))
         self.assertFalse(self.m.data.get("stays_history"))
 
+    async def test_import_button_reports_problems_as_message(self):
+        await self.m.async_import_stays_button()                                           # kein Kalender gewählt
+        self.assertIn("Kalenderimport braucht", self.last_notify()["message"])
+        self.frist_setup()
+        self.hass.calendar_response = {"calendar.work": {"events": self.history_events()}}
+        await self.m.async_import_stays_button()
+        self.assertIn("Laufende Ketten", self.last_notify()["message"])
+
     async def test_start_schedules_the_import_once(self):
         self.frist_setup()
         await self.m.async_start()

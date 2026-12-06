@@ -1,4 +1,4 @@
-"""Knöpfe: neu erzeugen, löschen, offene Reise verwerfen, Frage erneut senden, Übersichten erzeugen."""
+"""Knöpfe: neu erzeugen, löschen, offene Reise verwerfen, Frage erneut senden, Übersichten erzeugen, Aufenthalte einlesen."""
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
@@ -14,6 +14,7 @@ BUTTONS = {
     "export_month": ("async_export_last_month", "mdi:file-table"),
     "export_year": ("async_export_this_year", "mdi:file-table-outline"),
     "export_last_year": ("async_export_last_year", "mdi:file-table-box-outline"),
+    "import_stays": ("async_import_stays_button", "mdi:calendar-import"),
 }
 
 

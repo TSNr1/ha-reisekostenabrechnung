@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen an dieser Integration. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.2]
+### Neu
+- **Knopf *Aufenthalte einlesen*.** Er liest die Kalendertermine der letzten 12 Monate für die Dreimonatsfrist neu ein, genau wie der Dienst `reisekosten.import_stays`, und lässt sich direkt ins Dashboard legen (z. B. zu den Knöpfen der Karte *Abrechnung korrigieren* oder der Übersichten). Das Ergebnis, also die laufenden Ketten, kommt als Nachricht aufs Handy. Fehlt der Kalender, ist die Option *Dreimonatsfrist prüfen* aus oder lässt sich der Kalender nicht lesen, erscheint statt einer Fehlermeldung eine verständliche Nachricht.
+### Hinweise
+- Wie bisher stammen die Aufenthalte ausschließlich aus den Adressen der Kalendertermine; bei jedem Termin muss die vollständige Adresse stehen.
+- Der neue Knopf heißt in der Entitätenliste *Aufenthalte einlesen* und wird beim Update automatisch angelegt.
+
 ## [0.17.1]
 ### Neu
 - **Kalenderimport für die Dreimonatsfrist.** Bisher zählten Aufenthalte erst ab dem Update auf 0.17.0; eine schon laufende Frist begann für die Integration erst mit der ersten Reise danach. Jetzt liest die Integration nach dem Update einmal automatisch (etwa 90 Sekunden nach dem Start) die **Kalendertermine der letzten 12 Monate** ein und baut daraus die Ketten auf. Danach kommt eine Nachricht aufs Handy mit den laufenden Ketten (Adresse, Fristbeginn, Fristende, gegebenenfalls „abgelaufen“) oder dem Hinweis, dass keine Kette läuft. Schlägt das Lesen fehl, versucht die Integration es beim nächsten Start erneut.
