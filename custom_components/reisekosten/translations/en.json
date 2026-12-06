@@ -376,6 +376,9 @@
       },
       "btn_export_last_year": {
         "name": "Create summary for last year"
+      },
+      "btn_import_stays": {
+        "name": "Import stays"
       }
     }
   }

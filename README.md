@@ -119,6 +119,7 @@ Für Steuerberater oder Buchhaltung erzeugt die Integration eine Übersicht alle
 
 - **Automatisch:** Am **1. Januar** erstellt die Integration von selbst die Jahresübersicht des Vorjahres (für die Steuererklärung) und schickt den Link aufs Handy. Das passiert einmal pro Jahr und nur, wenn es im Vorjahr Reisen gab. Abschaltbar unter *Optionen → Grunddaten*.
 - **Knöpfe:** *Übersicht Vormonat erstellen*, *Übersicht laufendes Jahr erstellen* und *Übersicht Vorjahr erstellen*.
+- **Knopf *Aufenthalte einlesen*:** liest die Kalendertermine der letzten 12 Monate für die Dreimonatsfrist neu ein (wie der Dienst `reisekosten.import_stays`), zum Beispiel nachdem du Adressen in alten Terminen ergänzt hast. Das Ergebnis kommt als Nachricht aufs Handy.
 - **Dienst:** `reisekosten.export_summary` mit `year`, `month` und `format` (`both`, `pdf`, `csv`). Ohne Jahr gilt das laufende Jahr, ohne Monat das ganze Jahr. Der Dienst liefert Anzahl, Summe und Dateinamen als Antwort.
 
 Die Dateien liegen im selben Ordner wie die Abrechnungen (`Reisekostenuebersicht_2026-11.pdf`, `Reisekostenuebersicht_2026.csv`), werden bei aktivem Upload auch in OneDrive abgelegt und als signierter Link aufs Handy geschickt. Maßgeblich ist immer die Summe der bereits erstellten Abrechnungen: Lässt sich eine ältere Reise mit den heutigen Sätzen nicht mehr identisch nachrechnen, steht nur ihre Summe ohne Aufschlüsselung in der Übersicht, mit einem Hinweis im PDF.

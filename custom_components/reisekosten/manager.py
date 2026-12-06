@@ -1081,6 +1081,15 @@ class ReisekostenManager:
     async def async_export_last_year(self) -> None:
         await self.async_export(dt_util.now().year - 1, None)
 
+    async def async_import_stays_button(self) -> None:
+        """Knopf: Kalender der letzten 12 Monate einlesen; Fehler kommen als Nachricht statt als Fehlermeldung."""
+        try:
+            await self.async_import_stays()
+        except Exception as err:  # noqa: BLE001 - dem Nutzer verständlich melden
+            _LOGGER.warning("Aufenthalte konnten nicht eingelesen werden: %s", err)
+            await self._notify("Reisekosten: Dreimonatsfrist", f"Aufenthalte konnten nicht eingelesen werden: {err}",
+                               {"tag": "rk_frist_import"})
+
     # ------------------------------------------------------------------ Korrigieren / Löschen
     def list_trips(self) -> list[dict[str, Any]]:
         return [{k: t.get(k) for k in ("number", "start", "end", "name", "purpose", "total")}
